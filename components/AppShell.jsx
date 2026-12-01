@@ -20,77 +20,62 @@ import {
   X,
   Settings,
   Languages,
+  Download,
+  Upload,
 } from "lucide-react";
 import { useBakeryStore } from "@/store/useBakeryStore";
 import { formatLocalDate } from "@/data/bakeryMockData";
+import { getTranslator } from "@/data/translations";
 import Modal from "@/components/Modal";
 
 const NAV_ITEMS = [
   {
     href: "/",
-    label: "Dashboard",
-    labelBn: "ড্যাশবোর্ড",
-    mobileLabel: "Home",
-    mobileLabelBn: "হোম",
+    labelKey: "navDashboard",
+    mobileLabelKey: "navDashboardMobile",
     icon: LayoutDashboard,
-    title: "Owner Dashboard",
-    titleBn: "মালিকের ড্যাশবোর্ড",
-    subtitle: "Daily sales, baki, low stock & shift overview",
+    titleKey: "navDashboardTitle",
+    subKey: "navDashboardSub",
   },
   {
     href: "/sales",
-    label: "Sales & Due",
-    labelBn: "বিক্রয় ও বাকি",
-    mobileLabel: "Sales",
-    mobileLabelBn: "বিক্রয়",
+    labelKey: "navSales",
+    mobileLabelKey: "navSalesMobile",
     icon: ShoppingBag,
-    title: "Sales Billing & Customer Due",
-    titleBn: "বিক্রয় বিল ও কাস্টমার বাকি",
-    subtitle: "POS order entry, baki ledger & due collection",
+    titleKey: "navSalesTitle",
+    subKey: "navSalesSub",
   },
   {
     href: "/manpower",
-    label: "Manpower",
-    labelBn: "স্টাফ ও বেতন",
-    mobileLabel: "Staff",
-    mobileLabelBn: "স্টাফ",
+    labelKey: "navManpower",
+    mobileLabelKey: "navManpowerMobile",
     icon: Users,
-    title: "Manpower & 7-Day Advance",
-    titleBn: "স্টাফ শিফট ও ৭-দিনের অ্যাডভান্স",
-    subtitle: "Duty shifts, daily attendance & weekly advance settlement",
+    titleKey: "navManpowerTitle",
+    subKey: "navManpowerSub",
   },
   {
     href: "/stock",
-    label: "Stock & Raw",
-    labelBn: "কাঁচামাল ও স্টক",
-    mobileLabel: "Stock",
-    mobileLabelBn: "স্টক",
+    labelKey: "navStock",
+    mobileLabelKey: "navStockMobile",
     icon: Package,
-    title: "Raw Materials & Product Stock",
-    titleBn: "কাঁচামাল ও রেডি পণ্য স্টক",
-    subtitle: "Daily material purchases, kitchen usage & ready batches",
+    titleKey: "navStockTitle",
+    subKey: "navStockSub",
   },
   {
     href: "/dough",
-    label: "Dough / খামির",
-    labelBn: "খামিরের কাজ",
-    mobileLabel: "Dough",
-    mobileLabelBn: "খামির",
+    labelKey: "navDough",
+    mobileLabelKey: "navDoughMobile",
     icon: Wheat,
-    title: "Dough Batch & Recipe Management",
-    titleBn: "খামিরের কাজ ও রেসিপি ম্যানেজমেন্ট",
-    subtitle: "Morning batch planning, auto stock deduction & recipe formulas",
+    titleKey: "navDoughTitle",
+    subKey: "navDoughSub",
   },
   {
     href: "/expenses",
-    label: "Cashbook",
-    labelBn: "খরচ ও ক্যাশবুক",
-    mobileLabel: "Cash",
-    mobileLabelBn: "ক্যাশ",
+    labelKey: "navExpenses",
+    mobileLabelKey: "navExpensesMobile",
     icon: WalletCards,
-    title: "Daily Expenses & Cashbook",
-    titleBn: "দৈনিক খরচ ও হাতের ক্যাশ",
-    subtitle: "Gas, electricity, fuel, nasta & today's net cash in hand",
+    titleKey: "navExpensesTitle",
+    subKey: "navExpensesSub",
   },
 ];
 
@@ -113,6 +98,99 @@ export default function AppShell({ children }) {
   const updateShopProfile = useBakeryStore((s) => s.updateShopProfile);
   const language = useBakeryStore((s) => s.language) || "en";
   const setLanguage = useBakeryStore((s) => s.setLanguage);
+  const importBackupData = useBakeryStore((s) => s.importBackupData);
+  const t = getTranslator(language);
+
+  const downloadFile = (content, filename, mimeType) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportJson = () => {
+    const s = useBakeryStore.getState();
+    const payload = {
+      rawMaterials: s.rawMaterials,
+      materialLogs: s.materialLogs,
+      products: s.products,
+      productionLogs: s.productionLogs,
+      wastageLogs: s.wastageLogs,
+      doughRecipes: s.doughRecipes,
+      dailyDoughLogs: s.dailyDoughLogs,
+      staff: s.staff,
+      shops: s.shops,
+      sales: s.sales,
+      dailyExpenses: s.dailyExpenses,
+      salarySettlements: s.salarySettlements,
+      shopProfile: s.shopProfile,
+      language: s.language,
+    };
+    downloadFile(
+      JSON.stringify(payload, null, 2),
+      `bakery-backup-${formatLocalDate()}.json`,
+      "application/json"
+    );
+    showToast("JSON backup downloaded.");
+  };
+
+  const handleImportJson = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || "{}"));
+        const ok = importBackupData(parsed);
+        if (ok) {
+          setSettingsOpen(false);
+          showToast("Backup restored successfully.");
+        } else {
+          showToast("Invalid backup file.", "error");
+        }
+      } catch {
+        showToast("Could not parse JSON backup file.", "error");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const toCsvRow = (cols) =>
+    cols.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",");
+
+  const handleExportSalesCsv = () => {
+    const rows = useBakeryStore.getState().sales || [];
+    const header = toCsvRow(["Order ID", "Date", "Shop Name", "Area", "Phone", "Total Bill", "Paid", "Due"]);
+    const body = rows.map((r) =>
+      toCsvRow([r.id, r.date, r.shopName || r.customerName, r.area, r.phone, r.totalBill, r.paidAmount, r.dueAmount])
+    );
+    downloadFile([header, ...body].join("\n"), `sales-${formatLocalDate()}.csv`, "text/csv;charset=utf-8;");
+    showToast("Sales CSV exported.");
+  };
+
+  const handleExportStockCsv = () => {
+    const rows = useBakeryStore.getState().rawMaterials || [];
+    const header = toCsvRow(["Material", "Unit", "Current Stock", "Min Alert", "Unit Price"]);
+    const body = rows.map((m) =>
+      toCsvRow([m.name, m.unit, m.currentStock, m.minAlertLevel, m.unitPrice])
+    );
+    downloadFile([header, ...body].join("\n"), `stock-${formatLocalDate()}.csv`, "text/csv;charset=utf-8;");
+    showToast("Stock CSV exported.");
+  };
+
+  const handleExportStaffCsv = () => {
+    const rows = useBakeryStore.getState().staff || [];
+    const header = toCsvRow(["Name", "Phone", "Role", "Shift", "Daily Salary", "Present Days (7d)"]);
+    const body = rows.map((w) =>
+      toCsvRow([w.name, w.phone, w.role, w.shift, w.dailySalary, w.presentDaysLast7])
+    );
+    downloadFile([header, ...body].join("\n"), `staff-${formatLocalDate()}.csv`, "text/csv;charset=utf-8;");
+    showToast("Staff CSV exported.");
+  };
 
   const [profileName, setProfileName] = useState(shopProfile.name);
   const [profileTagline, setProfileTagline] = useState(shopProfile.tagline);
@@ -188,7 +266,7 @@ export default function AppShell({ children }) {
                   {shopProfile.name}
                 </p>
                 <p className="text-[11px] text-amber-300/80 truncate">
-                  BakeryOps BD (৳)
+                  {t("appSubtitle")}
                 </p>
               </div>
             )}
@@ -197,8 +275,8 @@ export default function AppShell({ children }) {
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             className="p-1.5 rounded-lg text-amber-200/80 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
+            title={collapsed ? t("expandSidebar") : t("collapseSidebar")}
           >
             {collapsed ? (
               <ChevronRight className="w-4 h-4" />
@@ -216,7 +294,7 @@ export default function AppShell({ children }) {
               <Link
                 key={item.href}
                 href={item.href}
-                title={collapsed ? item.label : undefined}
+                title={collapsed ? t(item.labelKey) : undefined}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   active
                     ? "bg-amber-500 text-stone-950 font-semibold shadow-sm"
@@ -225,9 +303,7 @@ export default function AppShell({ children }) {
               >
                 <Icon className="w-5 h-5 shrink-0" />
                 {!collapsed && (
-                  <span className="truncate">
-                    {language === "bn" ? item.labelBn : item.label}
-                  </span>
+                  <span className="truncate">{t(item.labelKey)}</span>
                 )}
               </Link>
             );
@@ -238,24 +314,24 @@ export default function AppShell({ children }) {
           <button
             type="button"
             onClick={() => window.print()}
-            title="Print Daily Report"
+            title={t("printReport")}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-amber-100/85 hover:bg-white/10 hover:text-white transition-colors ${
               collapsed ? "justify-center" : ""
             }`}
           >
             <Printer className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Print Report</span>}
+            {!collapsed && <span>{t("printReport")}</span>}
           </button>
           <button
             type="button"
             onClick={() => setConfirmResetOpen(true)}
-            title="Reset Demo Data"
+            title={t("resetDemoData")}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-200 hover:bg-rose-500/20 hover:text-rose-100 transition-colors ${
               collapsed ? "justify-center" : ""
             }`}
           >
             <RotateCcw className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Reset Demo Data</span>}
+            {!collapsed && <span>{t("resetDemoData")}</span>}
           </button>
         </div>
       </aside>
@@ -267,12 +343,12 @@ export default function AppShell({ children }) {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-bold text-stone-900">
-                {shopProfile.name} — Daily Operations Report
+                {shopProfile.name} — {t("dailyOperationsReport")}
               </h1>
-              <p className="text-xs text-stone-600">{currentNav.title}</p>
+              <p className="text-xs text-stone-600">{t(currentNav.titleKey)}</p>
             </div>
             <p className="text-xs font-medium text-stone-700">
-              Printed: {todayDisplay}
+              {t("printed")}: {todayDisplay}
             </p>
           </div>
         </div>
@@ -286,10 +362,10 @@ export default function AppShell({ children }) {
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-bold text-stone-900 truncate">
-                  {language === "bn" ? currentNav.titleBn : currentNav.title}
+                  {t(currentNav.titleKey)}
                 </h1>
                 <p className="text-xs text-stone-500 truncate hidden sm:block">
-                  {currentNav.subtitle}
+                  {t(currentNav.subKey)}
                 </p>
               </div>
             </div>
@@ -305,16 +381,16 @@ export default function AppShell({ children }) {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-300 text-stone-700 hover:bg-stone-50 transition-colors"
               >
                 <Languages className="w-3.5 h-3.5" />
-                <span>{language === "en" ? "বাং" : "EN"}</span>
+                <span>{language === "en" ? "বাংলা" : "EN"}</span>
               </button>
               <button
                 type="button"
                 onClick={openSettings}
-                title="Bakery Profile Settings"
+                title={t("bakeryProfileSettings")}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-50 transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Settings</span>
+                <span className="hidden sm:inline">{t("settings")}</span>
               </button>
               <button
                 type="button"
@@ -322,7 +398,7 @@ export default function AppShell({ children }) {
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-50 transition-colors"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Print</span>
+                <span className="hidden sm:inline">{t("print")}</span>
               </button>
               <button
                 type="button"
@@ -330,7 +406,7 @@ export default function AppShell({ children }) {
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Demo Data</span>
+                <span>{t("resetDemoData")}</span>
               </button>
             </div>
           </div>
@@ -410,9 +486,7 @@ export default function AppShell({ children }) {
                     active ? "text-amber-700" : "text-stone-500"
                   }`}
                 />
-                <span>
-                  {language === "bn" ? item.mobileLabelBn : item.mobileLabel}
-                </span>
+                <span>{t(item.mobileLabelKey)}</span>
               </Link>
             );
           })}
@@ -423,28 +497,26 @@ export default function AppShell({ children }) {
       <Modal
         isOpen={confirmResetOpen}
         onClose={() => setConfirmResetOpen(false)}
-        title="Reset Demo Data?"
-        subtitle="This will restore all raw materials, products, staff advances, and sales orders to initial demo values."
+        title={t("resetModalTitle")}
+        subtitle={t("resetModalSub")}
         maxWidth="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-stone-600">
-            Any new orders, baki payments, stock entries, or staff advances you added in this browser will be replaced with the fresh Bangladeshi bakery demo dataset.
-          </p>
+          <p className="text-sm text-stone-600">{t("resetModalBody")}</p>
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setConfirmResetOpen(false)}
               className="px-4 py-2 rounded-xl text-sm font-medium border border-stone-300 text-stone-700 hover:bg-stone-50"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="button"
               onClick={handleConfirmReset}
               className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700"
             >
-              Yes, Reset Demo Data
+              {t("yesReset")}
             </button>
           </div>
         </div>
@@ -453,14 +525,14 @@ export default function AppShell({ children }) {
       <Modal
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        title="Bakery Profile Settings"
-        subtitle="Customize your bakery name, tagline, address & phone for memos and reports."
+        title={t("bakeryProfileSettings")}
+        subtitle={t("bakeryProfileSub")}
         maxWidth="max-w-md"
       >
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Bakery Name *
+              {t("bakeryName")}
             </label>
             <input
               type="text"
@@ -471,7 +543,7 @@ export default function AppShell({ children }) {
           </div>
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Tagline
+              {t("tagline")}
             </label>
             <input
               type="text"
@@ -483,7 +555,7 @@ export default function AppShell({ children }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Address
+                {t("address")}
               </label>
               <input
                 type="text"
@@ -494,7 +566,7 @@ export default function AppShell({ children }) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Phone
+                {t("phone")}
               </label>
               <input
                 type="text"
@@ -504,19 +576,96 @@ export default function AppShell({ children }) {
               />
             </div>
           </div>
+          <div>
+            <label className="block text-xs font-semibold text-stone-700 mb-1">
+              {t("languagePreference")}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setLanguage("en")}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                  language === "en"
+                    ? "bg-[#2A1A10] text-white border-[#2A1A10]"
+                    : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                }`}
+              >
+                English (EN)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage("bn")}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                  language === "bn"
+                    ? "bg-[#2A1A10] text-white border-[#2A1A10]"
+                    : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                }`}
+              >
+                বাংলা (Bangla)
+              </button>
+            </div>
+          </div>
+          <div className="pt-3 border-t border-stone-200 space-y-2">
+            <label className="block text-xs font-semibold text-stone-700">
+              {t("backupAndExport")}
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleExportJson}
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t("exportJsonBackup")}
+              </button>
+              <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold bg-stone-50 text-stone-700 border border-stone-300 hover:bg-stone-100 cursor-pointer">
+                <Upload className="w-3.5 h-3.5" />
+                {t("importJsonBackup")}
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleExportSalesCsv}
+                className="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white border border-stone-300 text-stone-700 hover:bg-stone-50"
+              >
+                {t("exportSalesCsv")}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportStockCsv}
+                className="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white border border-stone-300 text-stone-700 hover:bg-stone-50"
+              >
+                {t("exportStockCsv")}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportStaffCsv}
+                className="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-white border border-stone-300 text-stone-700 hover:bg-stone-50"
+              >
+                {t("exportStaffCsv")}
+              </button>
+            </div>
+          </div>
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setSettingsOpen(false)}
               className="px-4 py-2 rounded-xl text-sm font-medium border border-stone-300 text-stone-700"
             >
-              Cancel
+              {t("cancel")}
             </button>
             <button
               type="submit"
               className="px-4 py-2 rounded-xl text-sm font-bold bg-[#2A1A10] text-white hover:bg-stone-800"
             >
-              Save Profile
+              {t("saveProfile")}
             </button>
           </div>
         </form>

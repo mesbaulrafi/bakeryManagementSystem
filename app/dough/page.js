@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useBakeryStore, formatBDT } from "@/store/useBakeryStore";
 import { getRelativeDate } from "@/data/bakeryMockData";
+import { getTranslator } from "@/data/translations";
 import Modal from "@/components/Modal";
 
 export default function DoughPage() {
@@ -24,6 +25,8 @@ export default function DoughPage() {
   const updateDoughRecipe = useBakeryStore((s) => s.updateDoughRecipe);
   const deleteDoughRecipe = useBakeryStore((s) => s.deleteDoughRecipe);
   const showToast = useBakeryStore((s) => s.showToast);
+  const language = useBakeryStore((s) => s.language) || "en";
+  const t = getTranslator(language);
 
   const today = getRelativeDate(0);
 
@@ -248,10 +251,10 @@ export default function DoughPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-stone-900">
-            আজকের খামিরের কাজ নির্ধারণ (Morning Batch Entry)
+            {t("morningBatchEntry")}
           </h2>
           <p className="text-xs text-stone-500">
-            প্রতিটি খামিরের কাজের সংখ্যা দিন — কাঁচামাল অটোমেটিক হিসাব ও স্টক থেকে বাদ যাবে
+            {t("morningBatchSub")}
           </p>
         </div>
         <button
@@ -259,7 +262,7 @@ export default function DoughPage() {
           onClick={openCreateRecipeModal}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2A1A10] hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition-colors"
         >
-          <Plus className="w-4 h-4" />+ নতুন খামির রেসিপি তৈরি
+          <Plus className="w-4 h-4" />{t("newDoughRecipe")}
         </button>
       </div>
 
@@ -314,7 +317,7 @@ export default function DoughPage() {
                   {/* 1-Batch Formula */}
                   <div className="mt-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200/80 space-y-1">
                     <p className="text-[11px] font-semibold text-stone-500">
-                      ১টি খামিরের ফর্মুলা:
+                      {t("oneBatchFormula")}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {recipe.ingredients.map((ing) => {
@@ -341,7 +344,7 @@ export default function DoughPage() {
                 {/* Stepper & Number Input */}
                 <div className="flex items-center justify-between pt-2 border-t border-stone-100">
                   <span className="text-xs font-semibold text-stone-700">
-                    কয়টা কাজ?
+                    {t("howManyBatches")}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -380,18 +383,18 @@ export default function DoughPage() {
             <div className="flex items-center gap-2">
               <Wheat className="w-4 h-4 text-amber-700" />
               <h3 className="text-sm font-bold text-stone-900">
-                Live Ingredient Preview
+                {t("liveIngredientPreview")}
               </h3>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
-              {preview.totalBatches}টি কাজ
+              {preview.totalBatches} {t("batchesUnit")}
             </span>
           </div>
 
           <div className="p-5 space-y-4">
             {preview.rows.length === 0 ? (
               <p className="text-xs text-stone-500 text-center py-6">
-                বাম পাশের খামির কার্ড থেকে কাজের সংখ্যা (১, ২, ৩...) সিলেক্ট করুন।
+                {t("selectBatchesPrompt")}
               </p>
             ) : (
               <>
@@ -399,9 +402,9 @@ export default function DoughPage() {
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-stone-200 text-stone-500">
-                        <th className="py-2">Raw Material</th>
-                        <th className="py-2 text-right">Needed</th>
-                        <th className="py-2 text-right">Available</th>
+                        <th className="py-2">{t("rawMaterialCol")}</th>
+                        <th className="py-2 text-right">{t("neededCol")}</th>
+                        <th className="py-2 text-right">{t("availableCol")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-100">
@@ -441,7 +444,7 @@ export default function DoughPage() {
 
                 <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between text-xs">
                   <span className="font-semibold text-stone-600">
-                    Estimated Material Cost
+                    {t("estMaterialCost")}
                   </span>
                   <span className="text-sm font-bold text-stone-900 tabular-nums">
                     {formatBDT(preview.totalEstimatedCost)}
@@ -464,7 +467,7 @@ export default function DoughPage() {
               className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-stone-300 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Confirm & Deduct Stock (কাজ কনফার্ম করুন)
+              {t("confirmDeductStock")}
             </button>
           </div>
         </section>
@@ -475,10 +478,10 @@ export default function DoughPage() {
         <div className="px-5 py-4 border-b border-stone-100 bg-amber-50/40 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-stone-900">
-              আজকের মোট কাঁচামাল খরচের হিসাব (Today&apos;s Dough Summary)
+              {t("todaysDoughSummary")}
             </h2>
             <p className="text-xs text-stone-500">
-              {today} · মোট {todaysSummary.totalBatches}টি খামিরের কাজ সম্পন্ন হয়েছে
+              {today} · {todaysSummary.totalBatches} {t("batchesUnit")}
             </p>
           </div>
           <button
@@ -486,14 +489,14 @@ export default function DoughPage() {
             onClick={() => window.print()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-300 text-xs font-semibold text-stone-700 hover:bg-stone-50 print:hidden"
           >
-            <Printer className="w-3.5 h-3.5" /> Print Summary
+            <Printer className="w-3.5 h-3.5" /> {t("printSummary")}
           </button>
         </div>
 
         <div className="p-5 space-y-4">
           {todaysSummary.totalBatches === 0 ? (
             <p className="text-sm text-stone-500 text-center py-6">
-              আজকে এখনো কোনো খামিরের কাজ কনফার্ম করা হয়নি।
+              {t("noDoughToday")}
             </p>
           ) : (
             <>

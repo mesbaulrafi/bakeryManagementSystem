@@ -15,6 +15,7 @@ import {
   getCashReceivedForDate,
 } from "@/store/useBakeryStore";
 import { EXPENSE_CATEGORIES, getRelativeDate } from "@/data/bakeryMockData";
+import { getTranslator } from "@/data/translations";
 import Modal from "@/components/Modal";
 
 export default function ExpensesPage() {
@@ -25,6 +26,8 @@ export default function ExpensesPage() {
   const addDailyExpense = useBakeryStore((s) => s.addDailyExpense);
   const deleteDailyExpense = useBakeryStore((s) => s.deleteDailyExpense);
   const showToast = useBakeryStore((s) => s.showToast);
+  const language = useBakeryStore((s) => s.language) || "en";
+  const t = getTranslator(language);
 
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -92,7 +95,7 @@ export default function ExpensesPage() {
         <div className="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-emerald-800">
-              Today&apos;s Cash In
+              {t("todaysCashIn")}
             </span>
             <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
           </div>
@@ -100,27 +103,27 @@ export default function ExpensesPage() {
             {formatBDT(todaysCashIn)}
           </p>
           <p className="text-[11px] text-emerald-700/80 mt-0.5">
-            Sales + Baki collected today
+            {t("salesPlusBakiToday")}
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-stone-500">
-              Raw Material (Today)
+              {t("rawMaterialToday")}
             </span>
             <ArrowUpRight className="w-4 h-4 text-sky-600" />
           </div>
           <p className="text-xl font-bold text-stone-900 mt-1 tabular-nums">
             {formatBDT(todaysMaterialPurchase)}
           </p>
-          <p className="text-[11px] text-stone-500 mt-0.5">Stock-in purchases</p>
+          <p className="text-[11px] text-stone-500 mt-0.5">{t("stockInPurchases")}</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-stone-500">
-              Other Expenses (Today)
+              {t("otherExpensesToday")}
             </span>
             <WalletCards className="w-4 h-4 text-amber-700" />
           </div>
@@ -128,21 +131,21 @@ export default function ExpensesPage() {
             {formatBDT(todaysOtherExpense)}
           </p>
           <p className="text-[11px] text-stone-500 mt-0.5">
-            Gas, fuel, nasta, etc.
+            {t("gasFuelNasta")}
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-stone-500">
-              Staff Advances (Today)
+              {t("staffAdvancesToday")}
             </span>
             <ArrowUpRight className="w-4 h-4 text-violet-600" />
           </div>
           <p className="text-xl font-bold text-stone-900 mt-1 tabular-nums">
             {formatBDT(todaysStaffAdvances)}
           </p>
-          <p className="text-[11px] text-stone-500 mt-0.5">Kharcha given today</p>
+          <p className="text-[11px] text-stone-500 mt-0.5">{t("kharchaToday")}</p>
         </div>
 
         <div
@@ -154,7 +157,7 @@ export default function ExpensesPage() {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-800">
-              Net Cash in Hand (Today)
+              {t("netCashInHand")}
             </span>
             <Landmark className="w-4 h-4 text-amber-800" />
           </div>
@@ -166,7 +169,7 @@ export default function ExpensesPage() {
             {formatBDT(netCashInHand)}
           </p>
           <p className="text-[11px] text-stone-600 mt-0.5">
-            Cash In − Total Out Today
+            {t("cashInMinusOut")}
           </p>
         </div>
       </section>
@@ -195,7 +198,7 @@ export default function ExpensesPage() {
           onClick={() => setAddModalOpen(true)}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold transition-colors"
         >
-          <Plus className="w-4 h-4" /> Add Daily Expense
+          <Plus className="w-4 h-4" /> {t("addDailyExpense")}
         </button>
       </div>
 
@@ -203,16 +206,16 @@ export default function ExpensesPage() {
       <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-stone-100">
           <h2 className="text-sm font-bold text-stone-900">
-            Daily Other Expenses Ledger
+            {t("dailyOtherExpensesLedger")}
           </h2>
           <p className="text-xs text-stone-500">
-            Track gas, electricity, van fuel, staff nasta, rent & miscellaneous costs
+            {t("dailyOtherExpensesSub")}
           </p>
         </div>
 
         {filteredExpenses.length === 0 ? (
           <div className="p-10 text-center text-sm text-stone-500">
-            No expenses recorded for this category.
+            {t("noExpensesFound")}
           </div>
         ) : (
           <div className="divide-y divide-stone-100">
@@ -256,7 +259,7 @@ export default function ExpensesPage() {
       <Modal
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="+ Add Daily Expense"
+        title={`+ ${t("addDailyExpense")}`}
         subtitle="Record gas, fuel, nasta, rent, or other bakery overhead."
         maxWidth="max-w-md"
       >

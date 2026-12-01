@@ -68,6 +68,26 @@ export const useBakeryStore = create(
           shopProfile: { ...state.shopProfile, ...profile },
         })),
       setLanguage: (language) => set({ language }),
+      importBackupData: (data) => {
+        if (!data || typeof data !== "object") return false;
+        set((state) => ({
+          rawMaterials: Array.isArray(data.rawMaterials) ? data.rawMaterials : state.rawMaterials,
+          materialLogs: Array.isArray(data.materialLogs) ? data.materialLogs : state.materialLogs,
+          products: Array.isArray(data.products) ? data.products : state.products,
+          productionLogs: Array.isArray(data.productionLogs) ? data.productionLogs : state.productionLogs,
+          wastageLogs: Array.isArray(data.wastageLogs) ? data.wastageLogs : state.wastageLogs,
+          doughRecipes: Array.isArray(data.doughRecipes) ? data.doughRecipes : state.doughRecipes,
+          dailyDoughLogs: Array.isArray(data.dailyDoughLogs) ? data.dailyDoughLogs : state.dailyDoughLogs,
+          staff: Array.isArray(data.staff) ? data.staff : state.staff,
+          shops: Array.isArray(data.shops) ? data.shops : state.shops,
+          sales: Array.isArray(data.sales) ? data.sales : state.sales,
+          dailyExpenses: Array.isArray(data.dailyExpenses) ? data.dailyExpenses : state.dailyExpenses,
+          salarySettlements: Array.isArray(data.salarySettlements) ? data.salarySettlements : state.salarySettlements,
+          shopProfile: data.shopProfile && typeof data.shopProfile === "object" ? data.shopProfile : state.shopProfile,
+          language: data.language === "bn" || data.language === "en" ? data.language : state.language,
+        }));
+        return true;
+      },
 
       resetDemoData: () => {
         const fresh = createInitialBakeryData();
@@ -80,6 +100,7 @@ export const useBakeryStore = create(
           doughRecipes: fresh.doughRecipes,
           dailyDoughLogs: fresh.dailyDoughLogs,
           staff: fresh.staff,
+          shops: fresh.shops,
           sales: fresh.sales,
           dailyExpenses: fresh.dailyExpenses,
           salarySettlements: [],
@@ -88,11 +109,26 @@ export const useBakeryStore = create(
         });
       },
 
-      // Sales & Baki actions
+      // Wholesale Shops & Sales Baki actions
+      addShop: ({ shopName, proprietorName, phone, area }) => {
+        const newShop = {
+          id: `shop-${Date.now()}`,
+          shopName: shopName.trim(),
+          proprietorName: proprietorName?.trim() || "",
+          phone: phone?.trim() || "N/A",
+          area: area?.trim() || "",
+        };
+        set((state) => ({
+          shops: [...(state.shops || []), newShop],
+        }));
+        return newShop;
+      },
+
       addSaleOrder: ({
-        customerName,
+        shopId,
+        shopName,
         phone,
-        customerType,
+        area,
         items,
         discount = 0,
         paidAmount,
@@ -144,9 +180,10 @@ export const useBakeryStore = create(
         const saleDate = date || getRelativeDate(0);
         const newSale = {
           id: `ORD-${maxOrderNum + 1}`,
-          customerName: customerName.trim() || "Walk-in Customer",
-          phone: phone.trim() || "N/A",
-          customerType: customerType || "Retail",
+          shopId: shopId || "",
+          shopName: (shopName || "").trim() || "Wholesale Shop",
+          phone: (phone || "").trim() || "N/A",
+          area: (area || "").trim() || "",
           items: cleanItems,
           subtotal,
           discount: cleanDiscount,
@@ -506,15 +543,14 @@ export const useBakeryStore = create(
         }));
       },
 
-      addProduct: ({ name, category, price, wholesalePrice, readyStock, unit }) => {
-        const retail = Math.max(0, Number(price || 0));
-        const wholesale = Math.max(0, Number(wholesalePrice || retail));
+      addProduct: ({ name, category, price, readyStock, unit }) => {
+        const wholesaleRate = Math.max(0, Number(price || 0));
         const newProd = {
           id: `prod-${Date.now()}`,
           name: name.trim(),
           category: category.trim() || "General",
-          price: retail,
-          wholesalePrice: wholesale,
+          price: wholesaleRate,
+          wholesalePrice: wholesaleRate,
           readyStock: Math.max(0, Number(readyStock || 0)),
           unit: unit.trim() || "pcs",
         };
@@ -523,9 +559,8 @@ export const useBakeryStore = create(
         }));
       },
 
-      updateProduct: (id, { name, category, price, wholesalePrice, unit }) => {
-        const retail = Math.max(0, Number(price || 0));
-        const wholesale = Math.max(0, Number(wholesalePrice || retail));
+      updateProduct: (id, { name, category, price, unit }) => {
+        const wholesaleRate = Math.max(0, Number(price || 0));
         set((state) => ({
           products: state.products.map((p) =>
             p.id === id
@@ -533,8 +568,8 @@ export const useBakeryStore = create(
                   ...p,
                   name: name.trim(),
                   category: category.trim() || p.category,
-                  price: retail,
-                  wholesalePrice: wholesale,
+                  price: wholesaleRate,
+                  wholesalePrice: wholesaleRate,
                   unit: unit.trim() || p.unit,
                 }
               : p
@@ -645,15 +680,14 @@ export const useBakeryStore = create(
         }));
       },
 
-      addProduct: ({ name, category, price, wholesalePrice, readyStock, unit }) => {
-        const retail = Math.max(0, Number(price || 0));
-        const wholesale = Math.max(0, Number(wholesalePrice || retail));
+      addProduct: ({ name, category, price, readyStock, unit }) => {
+        const wholesaleRate = Math.max(0, Number(price || 0));
         const newProd = {
           id: `prod-${Date.now()}`,
           name: name.trim(),
           category: category.trim() || "General",
-          price: retail,
-          wholesalePrice: wholesale,
+          price: wholesaleRate,
+          wholesalePrice: wholesaleRate,
           readyStock: Math.max(0, Number(readyStock || 0)),
           unit: unit.trim() || "pcs",
         };
@@ -662,9 +696,8 @@ export const useBakeryStore = create(
         }));
       },
 
-      updateProduct: (id, { name, category, price, wholesalePrice, unit }) => {
-        const retail = Math.max(0, Number(price || 0));
-        const wholesale = Math.max(0, Number(wholesalePrice || retail));
+      updateProduct: (id, { name, category, price, unit }) => {
+        const wholesaleRate = Math.max(0, Number(price || 0));
         set((state) => ({
           products: state.products.map((p) =>
             p.id === id
@@ -672,8 +705,8 @@ export const useBakeryStore = create(
                   ...p,
                   name: name.trim(),
                   category: category.trim() || p.category,
-                  price: retail,
-                  wholesalePrice: wholesale,
+                  price: wholesaleRate,
+                  wholesalePrice: wholesaleRate,
                   unit: unit.trim() || p.unit,
                 }
               : p

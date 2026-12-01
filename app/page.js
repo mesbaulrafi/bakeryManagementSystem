@@ -22,6 +22,7 @@ import {
   getCashReceivedForDate,
 } from "@/store/useBakeryStore";
 import { getRelativeDate } from "@/data/bakeryMockData";
+import { getTranslator } from "@/data/translations";
 
 export default function DashboardPage() {
   const sales = useBakeryStore((s) => s.sales);
@@ -30,6 +31,8 @@ export default function DashboardPage() {
   const staff = useBakeryStore((s) => s.staff);
   const dailyDoughLogs = useBakeryStore((s) => s.dailyDoughLogs) || [];
   const dailyExpenses = useBakeryStore((s) => s.dailyExpenses) || [];
+  const language = useBakeryStore((s) => s.language) || "en";
+  const t = getTranslator(language);
 
   const [dateFilter, setDateFilter] = useState("Today"); // "Today" | "Yesterday" | "Last 7 Days"
 
@@ -122,39 +125,46 @@ export default function DashboardPage() {
     (m) => m.currentStock < m.minAlertLevel
   );
 
+  const dateFilterLabel =
+    dateFilter === "Today"
+      ? t("today")
+      : dateFilter === "Yesterday"
+        ? t("yesterday")
+        : t("last7Days");
+
   const kpiCards = [
     {
-      label: `${dateFilter}'s Total Sales`,
+      label: `${dateFilterLabel} — ${t("totalSales")}`,
       value: formatBDT(periodTotalSales),
-      sub: `${periodSales.length} order${periodSales.length === 1 ? "" : "s"}`,
+      sub: `${periodSales.length} ${periodSales.length === 1 ? t("orderCount") : t("ordersCount")}`,
       icon: TrendingUp,
       accent: "bg-amber-100 text-amber-800 border-amber-200",
     },
     {
-      label: `${dateFilter}'s Cash Received`,
+      label: `${dateFilterLabel} — ${t("cashReceived")}`,
       value: formatBDT(periodCashReceived),
-      sub: "Bills + baki collected",
+      sub: t("billsPlusBaki"),
       icon: Wallet,
       accent: "bg-emerald-100 text-emerald-800 border-emerald-200",
     },
     {
-      label: "Total Customer Due / Baki",
+      label: t("totalCustomerDue"),
       value: formatBDT(totalCustomerDue),
-      sub: `${sales.filter((s) => s.dueAmount > 0).length} pending baki accounts`,
+      sub: `${sales.filter((s) => s.dueAmount > 0).length} ${t("pendingBakiAccounts")}`,
       icon: AlertCircle,
       accent: "bg-rose-100 text-rose-800 border-rose-200",
     },
     {
-      label: `${dateFilter}'s Raw Material Expense`,
+      label: `${dateFilterLabel} — ${t("rawMaterialExpense")}`,
       value: formatBDT(periodRawMaterialExpense),
-      sub: "Stock-in purchases + dough usage",
+      sub: t("stockInPlusDough"),
       icon: ShoppingCart,
       accent: "bg-sky-100 text-sky-800 border-sky-200",
     },
     {
-      label: "Staff Advances Paid (Last 7 Days)",
+      label: t("staffAdvances7d"),
       value: formatBDT(totalAdvancesLast7Days),
-      sub: `Across ${staff.length} active workers`,
+      sub: `${t("acrossWorkers")} (${staff.length})`,
       icon: HandCoins,
       accent: "bg-violet-100 text-violet-800 border-violet-200",
     },
@@ -167,22 +177,26 @@ export default function DashboardPage() {
       {/* Date Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-xs font-semibold text-stone-500">
-          Showing metrics for:{" "}
-          <span className="text-stone-900 font-bold">{dateFilter}</span>
+          {t("showingMetricsFor")}{" "}
+          <span className="text-stone-900 font-bold">{dateFilterLabel}</span>
         </p>
         <div className="inline-flex p-1 rounded-xl bg-stone-200/70">
-          {["Today", "Yesterday", "Last 7 Days"].map((range) => (
+          {[
+            { key: "Today", label: t("today") },
+            { key: "Yesterday", label: t("yesterday") },
+            { key: "Last 7 Days", label: t("last7Days") },
+          ].map((range) => (
             <button
-              key={range}
+              key={range.key}
               type="button"
-              onClick={() => setDateFilter(range)}
+              onClick={() => setDateFilter(range.key)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                dateFilter === range
+                dateFilter === range.key
                   ? "bg-white text-stone-900 shadow-xs"
                   : "text-stone-600 hover:text-stone-900"
               }`}
             >
-              {range}
+              {range.label}
             </button>
           ))}
         </div>
@@ -228,14 +242,14 @@ export default function DashboardPage() {
           </div>
           <div>
             <h2 className="text-sm font-bold text-stone-900">
-              {dateFilter}&apos;s Dough Batches (আজকের খামির)
+              {dateFilterLabel} — {t("doughBatchesWidget")}
             </h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              Total Batches:{" "}
-              <strong className="text-stone-900">{periodDoughBatches}টি কাজ</strong>{" "}
-              · Flour (Moyda) Used:{" "}
-              <strong className="text-stone-900">{periodFlourUsed} kg</strong> ·
-              Dough Cost:{" "}
+              {t("totalBatches")}:{" "}
+              <strong className="text-stone-900">{periodDoughBatches} {t("batchesUnit")}</strong>{" "}
+              · {t("flourUsed")}:{" "}
+              <strong className="text-stone-900">{periodFlourUsed} kg</strong> ·{" "}
+              {t("doughCost")}:{" "}
               <strong className="text-amber-800">
                 {formatBDT(periodDoughCost)}
               </strong>
@@ -246,7 +260,7 @@ export default function DashboardPage() {
           href="/dough"
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition-colors print:hidden"
         >
-          Manage Dough / খামির <ArrowRight className="w-3.5 h-3.5" />
+          {t("manageDough")} <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </section>
 
@@ -255,20 +269,20 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h2 className="text-sm font-bold text-stone-900">
-              7-Day Sales vs Expense Trend
+              {t("salesVsExpenseTrend")}
             </h2>
             <p className="text-xs text-stone-500">
-              Daily total sales compared against material purchases, dough & overhead
+              {t("salesVsExpenseSub")}
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs font-medium">
             <span className="inline-flex items-center gap-1.5 text-stone-700">
               <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
-              Sales (৳)
+              {t("salesLabel")}
             </span>
             <span className="inline-flex items-center gap-1.5 text-stone-700">
               <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
-              Expense (৳)
+              {t("expenseLabel")}
             </span>
           </div>
         </div>
@@ -310,7 +324,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <h2 className="text-sm font-bold text-stone-900">
-                Low Stock Alerts
+                {t("lowStockAlerts")}
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
                 {lowStockMaterials.length}
@@ -320,7 +334,7 @@ export default function DashboardPage() {
               href="/stock"
               className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 print:hidden"
             >
-              Manage Stock <ArrowRight className="w-3.5 h-3.5" />
+              {t("manageStock")} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -329,10 +343,10 @@ export default function DashboardPage() {
               <div className="h-full flex flex-col items-center justify-center text-center py-8 text-stone-500">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mb-2" />
                 <p className="text-sm font-semibold text-stone-700">
-                  All Raw Materials Sufficient
+                  {t("allMaterialsSufficient")}
                 </p>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Every item is above its minimum alert level.
+                  {t("aboveMinAlert")}
                 </p>
               </div>
             ) : (
@@ -352,14 +366,14 @@ export default function DashboardPage() {
                           {item.name}
                         </p>
                         <span className="text-xs font-bold text-rose-700 tabular-nums">
-                          {item.currentStock} {item.unit} left
+                          {item.currentStock} {item.unit} {t("left")}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-stone-500 mt-1">
                         <span>
-                          Min Alert: {item.minAlertLevel} {item.unit}
+                          {t("minAlert")}: {item.minAlertLevel} {item.unit}
                         </span>
-                        <span>Rate: {formatBDT(item.unitPrice)}/{item.unit}</span>
+                        <span>{t("rate")}: {formatBDT(item.unitPrice)}/{item.unit}</span>
                       </div>
                       <div className="mt-2 h-1.5 w-full rounded-full bg-rose-100 overflow-hidden">
                         <div
@@ -381,14 +395,14 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-700 shrink-0" />
               <h2 className="text-sm font-bold text-stone-900">
-                Active Shift & Task Board
+                {t("activeShiftBoard")}
               </h2>
             </div>
             <Link
               href="/manpower"
               className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-900 print:hidden"
             >
-              View Manpower <ArrowRight className="w-3.5 h-3.5" />
+              {t("viewManpower")} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -408,16 +422,16 @@ export default function DashboardPage() {
                     </span>
                     {worker.presentToday ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3" /> Present
+                        <CheckCircle2 className="w-3 h-3" /> {t("present")}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-600 border border-stone-200">
-                        <XCircle className="w-3 h-3" /> Absent
+                        <XCircle className="w-3 h-3" /> {t("absent")}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-stone-500 mt-1">
-                    Task:{" "}
+                    {t("task")}:{" "}
                     <span className="font-medium text-stone-800">
                       {worker.todayTask}
                     </span>
@@ -439,16 +453,14 @@ export default function DashboardPage() {
       <section className="bg-white rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-stone-100 flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-stone-900">Recent Sales</h2>
-            <p className="text-xs text-stone-500">
-              Latest retail & wholesale bakery bills with live baki status
-            </p>
+            <h2 className="text-sm font-bold text-stone-900">{t("recentSales")}</h2>
+            <p className="text-xs text-stone-500">{t("recentSalesSub")}</p>
           </div>
           <Link
             href="/sales"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors print:hidden"
           >
-            New Sale / Baki <ArrowRight className="w-3.5 h-3.5" />
+            {t("newSaleBaki")} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
@@ -459,19 +471,20 @@ export default function DashboardPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-stone-900">
-                    {sale.customerName}
+                    {sale.shopName || sale.customerName}
                   </p>
                   <p className="text-[11px] text-stone-500">
-                    {sale.id} · {sale.date} · {sale.customerType}
+                    {sale.id} · {sale.date}
+                    {sale.area ? ` · ${sale.area}` : ""}
                   </p>
                 </div>
                 {sale.dueAmount === 0 ? (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    Paid
+                    {t("paid")}
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">
-                    Due {formatBDT(sale.dueAmount)}
+                    {t("due")} {formatBDT(sale.dueAmount)}
                   </span>
                 )}
               </div>
@@ -480,10 +493,10 @@ export default function DashboardPage() {
               </p>
               <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-stone-500">
-                  Paid: <strong className="text-stone-800">{formatBDT(sale.paidAmount)}</strong>
+                  {t("paidCol")}: <strong className="text-stone-800">{formatBDT(sale.paidAmount)}</strong>
                 </span>
                 <span className="font-bold text-stone-900 tabular-nums">
-                  Total: {formatBDT(sale.totalBill)}
+                  {t("total")}: {formatBDT(sale.totalBill)}
                 </span>
               </div>
             </div>
@@ -495,13 +508,13 @@ export default function DashboardPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-stone-50/80 border-b border-stone-200/80 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                <th className="py-3 px-5">Order</th>
-                <th className="py-3 px-4">Customer</th>
-                <th className="py-3 px-4">Items</th>
-                <th className="py-3 px-4 text-right">Total Bill</th>
-                <th className="py-3 px-4 text-right">Paid</th>
-                <th className="py-3 px-4 text-right">Due / Baki</th>
-                <th className="py-3 px-5 text-center">Status</th>
+                <th className="py-3 px-5">{t("orderCol")}</th>
+                <th className="py-3 px-4">{t("customerCol")}</th>
+                <th className="py-3 px-4">{t("itemsCol")}</th>
+                <th className="py-3 px-4 text-right">{t("totalBillCol")}</th>
+                <th className="py-3 px-4 text-right">{t("paidCol")}</th>
+                <th className="py-3 px-4 text-right">{t("dueBakiCol")}</th>
+                <th className="py-3 px-5 text-center">{t("status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 text-sm">
@@ -512,9 +525,12 @@ export default function DashboardPage() {
                     <p className="text-xs text-stone-500">{sale.date}</p>
                   </td>
                   <td className="py-3 px-4">
-                    <p className="font-medium text-stone-900">{sale.customerName}</p>
+                    <p className="font-medium text-stone-900">
+                      {sale.shopName || sale.customerName}
+                    </p>
                     <p className="text-xs text-stone-500">
-                      {sale.customerType} · {sale.phone}
+                      {sale.area ? `${sale.area} · ` : ""}
+                      {sale.phone}
                     </p>
                   </td>
                   <td className="py-3 px-4 text-xs text-stone-600 max-w-xs">
@@ -532,11 +548,11 @@ export default function DashboardPage() {
                   <td className="py-3 px-5 text-center">
                     {sale.dueAmount === 0 ? (
                       <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                        Paid
+                        {t("paid")}
                       </span>
                     ) : (
                       <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">
-                        Due
+                        {t("due")}
                       </span>
                     )}
                   </td>

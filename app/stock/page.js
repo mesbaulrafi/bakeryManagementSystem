@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useBakeryStore, formatBDT } from "@/store/useBakeryStore";
 import { getRelativeDate } from "@/data/bakeryMockData";
+import { getTranslator } from "@/data/translations";
 import Modal from "@/components/Modal";
 
 export default function StockPage() {
@@ -35,6 +36,8 @@ export default function StockPage() {
   const updateProduct = useBakeryStore((s) => s.updateProduct);
   const deleteProduct = useBakeryStore((s) => s.deleteProduct);
   const showToast = useBakeryStore((s) => s.showToast);
+  const language = useBakeryStore((s) => s.language) || "en";
+  const t = getTranslator(language);
 
   const [activeTab, setActiveTab] = useState("materials");
 
@@ -308,7 +311,7 @@ export default function StockPage() {
       return;
     }
     if (Number(itemPrice) <= 0) {
-      setItemError("Retail price must be greater than ৳0.");
+      setItemError("Wholesale price must be greater than ৳0.");
       return;
     }
     if (editingProdId) {
@@ -316,7 +319,6 @@ export default function StockPage() {
         name: itemName,
         category: itemCategory,
         price: itemPrice,
-        wholesalePrice: itemWholesalePrice,
         unit: itemUnit,
       });
       showToast(`Updated product: ${itemName.trim()}.`);
@@ -325,7 +327,6 @@ export default function StockPage() {
         name: itemName,
         category: itemCategory,
         price: itemPrice,
-        wholesalePrice: itemWholesalePrice,
         readyStock: itemReadyStock,
         unit: itemUnit,
       });
@@ -343,7 +344,7 @@ export default function StockPage() {
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <p className="text-xs font-medium text-stone-500">
-            Raw Material Stock Value
+            {t("rawMaterialStockValue")}
           </p>
           <p className="text-2xl font-bold text-stone-900 mt-1 tabular-nums">
             {formatBDT(totalRawValue)}
@@ -357,7 +358,7 @@ export default function StockPage() {
           }`}
         >
           <p className="text-xs font-medium text-stone-600">
-            Low Stock Raw Items
+            {t("lowStockRawItems")}
           </p>
           <p
             className={`text-2xl font-bold mt-1 tabular-nums ${
@@ -369,10 +370,10 @@ export default function StockPage() {
         </div>
         <div className="bg-white rounded-2xl border border-stone-200 p-4">
           <p className="text-xs font-medium text-stone-500">
-            Ready Finished Products
+            {t("readyFinishedProducts")}
           </p>
           <p className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">
-            {totalReadyUnits} <span className="text-xs font-medium">units</span>
+            {totalReadyUnits} <span className="text-xs font-medium">{t("units")}</span>
           </p>
         </div>
       </section>
@@ -389,7 +390,7 @@ export default function StockPage() {
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >
-            Daily Raw Materials
+            {t("dailyRawMaterialsTab")}
           </button>
           <button
             type="button"
@@ -400,7 +401,7 @@ export default function StockPage() {
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >
-            Finished Products
+            {t("finishedProductsTab")}
           </button>
         </div>
 
@@ -411,21 +412,21 @@ export default function StockPage() {
               onClick={openAddMaterialModal}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2A1A10] hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <Plus className="w-4 h-4" /> New Material
+              <Plus className="w-4 h-4" /> {t("newMaterial")}
             </button>
             <button
               type="button"
               onClick={() => openStockInModal()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <PackagePlus className="w-4 h-4" />+ Stock In (Purchase)
+              <PackagePlus className="w-4 h-4" />{t("stockInPurchase")}
             </button>
             <button
               type="button"
               onClick={() => openStockOutModal()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <PackageMinus className="w-4 h-4" />- Stock Out (Kitchen Usage)
+              <PackageMinus className="w-4 h-4" />{t("stockOutUsage")}
             </button>
           </div>
         ) : (
@@ -435,21 +436,21 @@ export default function StockPage() {
               onClick={openAddProductModal}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <Plus className="w-4 h-4" /> New Product
+              <Plus className="w-4 h-4" /> {t("newProduct")}
             </button>
             <button
               type="button"
               onClick={() => openProductionModal()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2A1A10] hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <ChefHat className="w-4 h-4" />+ Add Daily Production
+              <ChefHat className="w-4 h-4" />{t("addDailyProduction")}
             </button>
             <button
               type="button"
               onClick={() => openWastageModal()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition-colors"
             >
-              <AlertTriangle className="w-4 h-4" />- Log Wastage / Damage
+              <AlertTriangle className="w-4 h-4" />{t("logWastageDamage")}
             </button>
           </div>
         )}
@@ -517,13 +518,13 @@ export default function StockPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-stone-50/80 border-b border-stone-200/80 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                    <th className="py-3 px-5">Raw Material</th>
-                    <th className="py-3 px-4 text-right">Current Stock</th>
-                    <th className="py-3 px-4 text-right">Min Alert Level</th>
-                    <th className="py-3 px-4 text-right">Unit Price</th>
-                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-5">{t("rawMaterialCol")}</th>
+                    <th className="py-3 px-4 text-right">{t("currentStockCol")}</th>
+                    <th className="py-3 px-4 text-right">{t("minAlertCol")}</th>
+                    <th className="py-3 px-4 text-right">{t("unitPriceCol")}</th>
+                    <th className="py-3 px-4 text-center">{t("status")}</th>
                     <th className="py-3 px-5 text-right print:hidden">
-                      Quick Actions
+                      {t("quickActionsCol")}
                     </th>
                   </tr>
                 </thead>
@@ -602,10 +603,10 @@ export default function StockPage() {
           <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100">
               <h2 className="text-sm font-bold text-stone-900">
-                Daily Raw Material IN / OUT Ledger
+                {t("dailyMaterialLedger")}
               </h2>
               <p className="text-xs text-stone-500">
-                Purchase expenses (IN) and kitchen usage deductions (OUT)
+                {t("dailyMaterialLedgerSub")}
               </p>
             </div>
             <div className="divide-y divide-stone-100">
@@ -666,10 +667,10 @@ export default function StockPage() {
           <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100 bg-rose-50/40">
               <h2 className="text-sm font-bold text-stone-900">
-                Wastage & Damage Log
+                {t("wastageDamageLog")}
               </h2>
               <p className="text-xs text-stone-500">
-                Expired, unsold, or damaged finished products deducted from ready stock
+                {t("wastageDamageLogSub")}
               </p>
             </div>
             {wastageLogs.length === 0 ? (
@@ -728,18 +729,10 @@ export default function StockPage() {
                       {prod.name}
                     </h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      Retail:{" "}
+                      {t("rateCol")}:{" "}
                       <strong className="text-stone-800">
-                        {formatBDT(prod.price)}
-                      </strong>
-                      {prod.wholesalePrice ? (
-                        <>
-                          {" · "}Wholesale:{" "}
-                          <strong className="text-stone-800">
-                            {formatBDT(prod.wholesalePrice)}
-                          </strong>
-                        </>
-                      ) : null}{" "}
+                        {formatBDT(prod.wholesalePrice ?? prod.price)}
+                      </strong>{" "}
                       / {prod.unit}
                     </p>
                   </div>
@@ -792,10 +785,10 @@ export default function StockPage() {
           <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100">
               <h2 className="text-sm font-bold text-stone-900">
-                Daily Production History Log
+                {t("dailyProductionLog")}
               </h2>
               <p className="text-xs text-stone-500">
-                Record of newly baked batches added to ready stock
+                {t("dailyProductionLogSub")}
               </p>
             </div>
             {productionLogs.length === 0 ? (
@@ -837,10 +830,10 @@ export default function StockPage() {
           <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-stone-100 bg-rose-50/40">
               <h2 className="text-sm font-bold text-stone-900">
-                Wastage & Damage Log
+                {t("wastageDamageLog")}
               </h2>
               <p className="text-xs text-stone-500">
-                Expired, unsold, or damaged finished products deducted from ready stock
+                {t("wastageDamageLogSub")}
               </p>
             </div>
             {wastageLogs.length === 0 ? (
@@ -1382,7 +1375,7 @@ export default function StockPage() {
         isOpen={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
         title={editingProdId ? "Edit Finished Product" : "+ New Finished Product"}
-        subtitle="Set product name, category, retail/wholesale price & unit."
+        subtitle="Set product name, category, wholesale price & unit."
         maxWidth="max-w-md"
       >
         <form onSubmit={handleProductSubmit} className="space-y-4">
@@ -1429,10 +1422,10 @@ export default function StockPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Retail (৳) *
+                {t("priceLabel")} *
               </label>
               <input
                 type="number"
@@ -1445,22 +1438,10 @@ export default function StockPage() {
                 className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm font-bold tabular-nums"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Wholesale (৳)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={itemWholesalePrice}
-                onChange={(e) => setItemWholesalePrice(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm tabular-nums"
-              />
-            </div>
             {!editingProdId && (
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
-                  Initial Stock
+                  {t("readyStockLabel")}
                 </label>
                 <input
                   type="number"
