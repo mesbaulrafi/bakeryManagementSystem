@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   TrendingUp,
@@ -12,6 +13,7 @@ import {
   ArrowRight,
   CheckCircle2,
   XCircle,
+  Wheat,
 } from "lucide-react";
 import {
   useBakeryStore,
@@ -26,28 +28,95 @@ export default function DashboardPage() {
   const rawMaterials = useBakeryStore((s) => s.rawMaterials);
   const materialLogs = useBakeryStore((s) => s.materialLogs);
   const staff = useBakeryStore((s) => s.staff);
+  const dailyDoughLogs = useBakeryStore((s) => s.dailyDoughLogs) || [];
+  const dailyExpenses = useBakeryStore((s) => s.dailyExpenses) || [];
+
+  const [dateFilter, setDateFilter] = useState("Today"); // "Today" | "Yesterday" | "Last 7 Days"
 
   const today = getRelativeDate(0);
+  const yesterday = getRelativeDate(1);
+  const sevenDaysAgo = getRelativeDate(6);
 
-  const todaysSales = sales.filter((s) => s.date === today);
-  const todaysTotalSales = todaysSales.reduce(
+  const isDateInRange = (dateStr) => {
+    if (!dateStr) return false;
+    if (dateFilter === "Today") return dateStr === today;
+    if (dateFilter === "Yesterday") return dateStr === yesterday;
+    return dateStr >= sevenDaysAgo && dateStr <= today;
+  };
+
+  const periodSales = sales.filter((s) => isDateInRange(s.date));
+  const periodTotalSales = periodSales.reduce(
     (sum, s) => sum + Number(s.totalBill || 0),
     0
   );
-  const todaysCashReceived = getCashReceivedForDate(sales, today);
+
+  const periodCashReceived = useMemo(() => {
+    if (dateFilter === "Today") return getCashReceivedForDate(sales, today);
+    if (dateFilter === "Yesterday") return getCashReceivedForDate(sales, yesterday);
+    let total = 0;
+    for (let i = 0; i < 7; i++) {
+      total += getCashReceivedForDate(sales, getRelativeDate(i));
+    }
+    return total;
+  }, [sales, dateFilter, today, yesterday]);
+
   const totalCustomerDue = sales.reduce(
     (sum, s) => sum + Number(s.dueAmount || 0),
     0
   );
 
-  const todaysRawMaterialExpense = materialLogs
-    .filter((log) => log.type === "IN" && log.date === today)
-    .reduce((sum, log) => sum + Number(log.cost || 0), 0);
+  const periodDoughLogs = dailyDoughLogs.filter((l) => isDateInRange(l.date));
+  const periodDoughBatches = periodDoughLogs.reduce(
+    (sum, l) => sum + Number(l.totalBatchCount || 0),
+    0
+  );
+  const periodDoughCost = periodDoughLogs.reduce(
+    (sum, l) => sum + Number(l.grandTotalCost || 0),
+    0
+  );
+  const periodFlourUsed = periodDoughLogs.reduce((sum, l) => {
+    const flour = (l.totalMaterialsUsed || []).find((m) => m.materialId === "rm-1");
+    return sum + Number(flour?.totalQty || 0);
+  }, 0);
+
+  const periodRawMaterialExpense =
+    materialLogs
+      .filter((log) => log.type === "IN" && isDateInRange(log.date))
+      .reduce((sum, log) => sum + Number(log.cost || 0), 0) + periodDoughCost;
 
   const totalAdvancesLast7Days = staff.reduce(
     (sum, worker) => sum + getStaff7DayAdvanceTotal(worker),
     0
   );
+
+  // 7-Day Sales vs Expense Chart Data
+  const chartData = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dateStr = getRelativeDate(i);
+      const daySales = sales
+        .filter((s) => s.date === dateStr)
+        .reduce((sum, s) => sum + Number(s.totalBill || 0), 0);
+      const dayMatIn = materialLogs
+        .filter((l) => l.type === "IN" && l.date === dateStr)
+        .reduce((sum, l) => sum + Number(l.cost || 0), 0);
+      const dayDough = dailyDoughLogs
+        .filter((l) => l.date === dateStr)
+        .reduce((sum, l) => sum + Number(l.grandTotalCost || 0), 0);
+      const dayOtherExp = dailyExpenses
+        .filter((e) => e.date === dateStr)
+        .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const dayExpense = dayMatIn + dayDough + dayOtherExp;
+
+      const label = i === 0 ? "Today" : i === 1 ? "Yest" : dateStr.slice(5);
+      days.push({ dateStr, label, sales: daySales, expense: dayExpense });
+    }
+    const maxVal = Math.max(
+      1000,
+      ...days.map((d) => Math.max(d.sales, d.expense))
+    );
+    return { days, maxVal };
+  }, [sales, materialLogs, dailyDoughLogs, dailyExpenses]);
 
   const lowStockMaterials = rawMaterials.filter(
     (m) => m.currentStock < m.minAlertLevel
@@ -55,16 +124,16 @@ export default function DashboardPage() {
 
   const kpiCards = [
     {
-      label: "Today's Total Sales",
-      value: formatBDT(todaysTotalSales),
-      sub: `${todaysSales.length} order${todaysSales.length === 1 ? "" : "s"} today`,
+      label: `${dateFilter}'s Total Sales`,
+      value: formatBDT(periodTotalSales),
+      sub: `${periodSales.length} order${periodSales.length === 1 ? "" : "s"}`,
       icon: TrendingUp,
       accent: "bg-amber-100 text-amber-800 border-amber-200",
     },
     {
-      label: "Today's Cash Received",
-      value: formatBDT(todaysCashReceived),
-      sub: "Today's bills + baki collected today",
+      label: `${dateFilter}'s Cash Received`,
+      value: formatBDT(periodCashReceived),
+      sub: "Bills + baki collected",
       icon: Wallet,
       accent: "bg-emerald-100 text-emerald-800 border-emerald-200",
     },
@@ -76,9 +145,9 @@ export default function DashboardPage() {
       accent: "bg-rose-100 text-rose-800 border-rose-200",
     },
     {
-      label: "Today's Raw Material Expense",
-      value: formatBDT(todaysRawMaterialExpense),
-      sub: "Today's stock-in purchases",
+      label: `${dateFilter}'s Raw Material Expense`,
+      value: formatBDT(periodRawMaterialExpense),
+      sub: "Stock-in purchases + dough usage",
       icon: ShoppingCart,
       accent: "bg-sky-100 text-sky-800 border-sky-200",
     },
@@ -91,10 +160,34 @@ export default function DashboardPage() {
     },
   ];
 
-  const recentSales = sales.slice(0, 6);
+  const recentSales = periodSales.slice(0, 6);
 
   return (
     <div className="space-y-6">
+      {/* Date Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <p className="text-xs font-semibold text-stone-500">
+          Showing metrics for:{" "}
+          <span className="text-stone-900 font-bold">{dateFilter}</span>
+        </p>
+        <div className="inline-flex p-1 rounded-xl bg-stone-200/70">
+          {["Today", "Yesterday", "Last 7 Days"].map((range) => (
+            <button
+              key={range}
+              type="button"
+              onClick={() => setDateFilter(range)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                dateFilter === range
+                  ? "bg-white text-stone-900 shadow-xs"
+                  : "text-stone-600 hover:text-stone-900"
+              }`}
+            >
+              {range}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Live KPI Cards */}
       <section aria-label="Key Performance Indicators">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
@@ -121,6 +214,88 @@ export default function DashboardPage() {
                   </p>
                   <p className="text-[11px] text-stone-500 mt-1">{card.sub}</p>
                 </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Today's Dough Batches Quick Widget */}
+      <section className="bg-white rounded-2xl border border-stone-200/90 shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+            <Wheat className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-stone-900">
+              {dateFilter}&apos;s Dough Batches (আজকের খামির)
+            </h2>
+            <p className="text-xs text-stone-500 mt-0.5">
+              Total Batches:{" "}
+              <strong className="text-stone-900">{periodDoughBatches}টি কাজ</strong>{" "}
+              · Flour (Moyda) Used:{" "}
+              <strong className="text-stone-900">{periodFlourUsed} kg</strong> ·
+              Dough Cost:{" "}
+              <strong className="text-amber-800">
+                {formatBDT(periodDoughCost)}
+              </strong>
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/dough"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition-colors print:hidden"
+        >
+          Manage Dough / খামির <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </section>
+
+      {/* 7-Day Sales vs Expense Visual Chart */}
+      <section className="bg-white rounded-2xl border border-stone-200/90 shadow-xs p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-sm font-bold text-stone-900">
+              7-Day Sales vs Expense Trend
+            </h2>
+            <p className="text-xs text-stone-500">
+              Daily total sales compared against material purchases, dough & overhead
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5 text-stone-700">
+              <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+              Sales (৳)
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-stone-700">
+              <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
+              Expense (৳)
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-44 pt-4 border-b border-stone-200 pb-2">
+          {chartData.days.map((d) => {
+            const salesH = Math.round((d.sales / chartData.maxVal) * 100);
+            const expH = Math.round((d.expense / chartData.maxVal) * 100);
+            return (
+              <div
+                key={d.dateStr}
+                className="flex flex-col items-center justify-end h-full gap-1.5 group"
+                title={`${d.dateStr} — Sales: ${formatBDT(d.sales)} | Expense: ${formatBDT(d.expense)}`}
+              >
+                <div className="w-full flex items-end justify-center gap-1 h-32">
+                  <div
+                    className="w-3 sm:w-5 rounded-t-md bg-amber-500 transition-all group-hover:bg-amber-600"
+                    style={{ height: `${Math.max(4, salesH)}%` }}
+                  />
+                  <div
+                    className="w-3 sm:w-5 rounded-t-md bg-rose-500 transition-all group-hover:bg-rose-600"
+                    style={{ height: `${Math.max(4, expH)}%` }}
+                  />
+                </div>
+                <span className="text-[10px] sm:text-xs font-medium text-stone-500">
+                  {d.label}
+                </span>
               </div>
             );
           })}

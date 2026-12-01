@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   Users,
   Package,
+  Wheat,
   WalletCards,
   RotateCcw,
   Printer,
@@ -68,6 +69,17 @@ const NAV_ITEMS = [
     title: "Raw Materials & Product Stock",
     titleBn: "কাঁচামাল ও রেডি পণ্য স্টক",
     subtitle: "Daily material purchases, kitchen usage & ready batches",
+  },
+  {
+    href: "/dough",
+    label: "Dough / খামির",
+    labelBn: "খামিরের কাজ",
+    mobileLabel: "Dough",
+    mobileLabelBn: "খামির",
+    icon: Wheat,
+    title: "Dough Batch & Recipe Management",
+    titleBn: "খামিরের কাজ ও রেসিপি ম্যানেজমেন্ট",
+    subtitle: "Morning batch planning, auto stock deduction & recipe formulas",
   },
   {
     href: "/expenses",
@@ -379,7 +391,7 @@ export default function AppShell({ children }) {
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] print:hidden"
       >
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-6 h-16">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;

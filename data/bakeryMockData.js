@@ -417,6 +417,64 @@ export function createInitialBakeryData() {
     },
   ];
 
+  const doughRecipes = [
+    {
+      id: "dr-1",
+      name: "রুটি খামির (Ruti Khamir)",
+      category: "Bread & Ruti",
+      ingredients: [
+        { materialId: "rm-1", quantity: 45 },
+        { materialId: "rm-2", quantity: 10 },
+        { materialId: "rm-3", quantity: 3 },
+        { materialId: "rm-4", quantity: 1 },
+      ],
+    },
+    {
+      id: "dr-2",
+      name: "বিস্কুট খামির (Biscuit Khamir)",
+      category: "Biscuits",
+      ingredients: [
+        { materialId: "rm-1", quantity: 40 },
+        { materialId: "rm-2", quantity: 15 },
+        { materialId: "rm-5", quantity: 8 },
+        { materialId: "rm-4", quantity: 0.5 },
+      ],
+    },
+    {
+      id: "dr-3",
+      name: "টোস্ট খামির (Toast Khamir)",
+      category: "Toast",
+      ingredients: [
+        { materialId: "rm-1", quantity: 50 },
+        { materialId: "rm-2", quantity: 12 },
+        { materialId: "rm-3", quantity: 4 },
+        { materialId: "rm-4", quantity: 1.5 },
+      ],
+    },
+  ];
+
+  const dailyDoughLogs = [
+    {
+      id: "dl-1",
+      date: today,
+      entries: [
+        {
+          recipeId: "dr-1",
+          recipeName: "রুটি খামির (Ruti Khamir)",
+          batchCount: 1,
+        },
+      ],
+      totalMaterialsUsed: [
+        { materialId: "rm-1", name: "Moyda (Flour)", unit: "kg", totalQty: 45, totalCost: 3060 },
+        { materialId: "rm-2", name: "Chini (Sugar)", unit: "kg", totalQty: 10, totalCost: 1300 },
+        { materialId: "rm-3", name: "Soybean Oil", unit: "L", totalQty: 3, totalCost: 525 },
+        { materialId: "rm-4", name: "Yeast & Baking Powder", unit: "kg", totalQty: 1, totalCost: 520 },
+      ],
+      totalBatchCount: 1,
+      grandTotalCost: 5405,
+    },
+  ];
+
   const dailyExpenses = [
     {
       id: "exp-1",
@@ -447,6 +505,8 @@ export function createInitialBakeryData() {
     products,
     productionLogs,
     wastageLogs,
+    doughRecipes,
+    dailyDoughLogs,
     staff,
     sales,
     dailyExpenses,

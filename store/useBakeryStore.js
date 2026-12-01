@@ -77,6 +77,8 @@ export const useBakeryStore = create(
           products: fresh.products,
           productionLogs: fresh.productionLogs,
           wastageLogs: fresh.wastageLogs,
+          doughRecipes: fresh.doughRecipes,
+          dailyDoughLogs: fresh.dailyDoughLogs,
           staff: fresh.staff,
           sales: fresh.sales,
           dailyExpenses: fresh.dailyExpenses,
@@ -707,6 +709,161 @@ export const useBakeryStore = create(
             (e) => e.id !== expenseId
           ),
         }));
+      },
+
+      // Dough Batch & Recipe Management ("খামিরের কাজ")
+      addDoughRecipe: ({ name, category, ingredients }) => {
+        const cleanIngredients = (ingredients || [])
+          .filter((i) => i.materialId && Number(i.quantity) > 0)
+          .map((i) => ({
+            materialId: i.materialId,
+            quantity: Number(i.quantity),
+          }));
+        if (!name.trim() || cleanIngredients.length === 0) return;
+
+        const newRecipe = {
+          id: `dr-${Date.now()}`,
+          name: name.trim(),
+          category: category?.trim() || "Bread & Ruti",
+          ingredients: cleanIngredients,
+        };
+        set((state) => ({
+          doughRecipes: [...(state.doughRecipes || []), newRecipe],
+        }));
+      },
+
+      updateDoughRecipe: (id, { name, category, ingredients }) => {
+        const cleanIngredients = (ingredients || [])
+          .filter((i) => i.materialId && Number(i.quantity) > 0)
+          .map((i) => ({
+            materialId: i.materialId,
+            quantity: Number(i.quantity),
+          }));
+        if (!name.trim() || cleanIngredients.length === 0) return;
+
+        set((state) => ({
+          doughRecipes: (state.doughRecipes || []).map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  name: name.trim(),
+                  category: category?.trim() || r.category,
+                  ingredients: cleanIngredients,
+                }
+              : r
+          ),
+        }));
+      },
+
+      deleteDoughRecipe: (id) => {
+        set((state) => ({
+          doughRecipes: (state.doughRecipes || []).filter((r) => r.id !== id),
+        }));
+      },
+
+      confirmDoughBatch: ({ date, entries }) => {
+        const activeEntries = (entries || []).filter(
+          (e) => Number(e.batchCount) > 0
+        );
+        if (activeEntries.length === 0) {
+          return { ok: false, error: "Select at least 1 dough batch." };
+        }
+
+        const state = get();
+        const recipes = state.doughRecipes || [];
+        const rawMaterials = state.rawMaterials || [];
+
+        const usageMap = new Map();
+        const cleanEntries = [];
+        let totalBatchCount = 0;
+
+        for (const entry of activeEntries) {
+          const recipe = recipes.find((r) => r.id === entry.recipeId);
+          if (!recipe) continue;
+          const count = Number(entry.batchCount);
+          totalBatchCount += count;
+          cleanEntries.push({
+            recipeId: recipe.id,
+            recipeName: recipe.name,
+            batchCount: count,
+          });
+          for (const ing of recipe.ingredients) {
+            const prev = usageMap.get(ing.materialId) || 0;
+            usageMap.set(
+              ing.materialId,
+              Number((prev + ing.quantity * count).toFixed(2))
+            );
+          }
+        }
+
+        if (cleanEntries.length === 0) {
+          return { ok: false, error: "No valid dough recipes selected." };
+        }
+
+        const totalMaterialsUsed = [];
+        let grandTotalCost = 0;
+
+        for (const [materialId, totalQty] of usageMap.entries()) {
+          const mat = rawMaterials.find((m) => m.id === materialId);
+          if (!mat) {
+            return { ok: false, error: `Raw material ${materialId} not found.` };
+          }
+          if (totalQty > mat.currentStock) {
+            return {
+              ok: false,
+              error: `Insufficient ${mat.name}: need ${totalQty} ${mat.unit}, available ${mat.currentStock} ${mat.unit}.`,
+            };
+          }
+          const totalCost = Math.round(totalQty * Number(mat.unitPrice || 0));
+          grandTotalCost += totalCost;
+          totalMaterialsUsed.push({
+            materialId: mat.id,
+            name: mat.name,
+            unit: mat.unit,
+            totalQty,
+            totalCost,
+          });
+        }
+
+        const logDate = date || getRelativeDate(0);
+        const newDoughLog = {
+          id: `dl-${Date.now()}`,
+          date: logDate,
+          entries: cleanEntries,
+          totalMaterialsUsed,
+          totalBatchCount,
+          grandTotalCost,
+        };
+
+        const newOutLogs = totalMaterialsUsed.map((u, idx) => ({
+          id: `ml-dough-${Date.now()}-${idx}`,
+          materialId: u.materialId,
+          materialName: u.name,
+          type: "OUT",
+          quantity: u.totalQty,
+          unit: u.unit,
+          cost: u.totalCost,
+          date: logDate,
+          note: "Dough Production (খামিরের কাজ)",
+        }));
+
+        set((prev) => ({
+          rawMaterials: prev.rawMaterials.map((m) => {
+            const used = usageMap.get(m.id);
+            if (!used) return m;
+            return {
+              ...m,
+              currentStock: Math.max(
+                0,
+                Number((m.currentStock - used).toFixed(2))
+              ),
+            };
+          }),
+          materialLogs: [...newOutLogs, ...(prev.materialLogs || [])],
+          dailyDoughLogs: [newDoughLog, ...(prev.dailyDoughLogs || [])],
+        }));
+
+        return { ok: true, log: newDoughLog };
       },
     }),
     {
