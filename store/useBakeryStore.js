@@ -20,6 +20,20 @@ export function getStaff7DayAdvanceTotal(staffMember) {
     .reduce((sum, adv) => sum + Number(adv.amount || 0), 0);
 }
 
+export function getStaffPresentDays(staffMember) {
+  const attendance = staffMember?.weeklyAttendance;
+  if (!attendance) {
+    return Math.min(
+      6,
+      Math.max(0, Number(staffMember?.presentDaysLast7 || 0))
+    );
+  }
+  return ["sat", "sun", "mon", "tue", "wed", "thu"].reduce(
+    (count, day) => count + (attendance[day] === true ? 1 : 0),
+    0
+  );
+}
+
 export function formatBDT(amount) {
   const num = Number(amount || 0);
   return `৳${num.toLocaleString("en-BD", {
@@ -78,7 +92,20 @@ export const useBakeryStore = create(
           wastageLogs: Array.isArray(data.wastageLogs) ? data.wastageLogs : state.wastageLogs,
           doughRecipes: Array.isArray(data.doughRecipes) ? data.doughRecipes : state.doughRecipes,
           dailyDoughLogs: Array.isArray(data.dailyDoughLogs) ? data.dailyDoughLogs : state.dailyDoughLogs,
-          staff: Array.isArray(data.staff) ? data.staff : state.staff,
+          staff: Array.isArray(data.staff)
+            ? data.staff.map((worker) => ({
+                ...worker,
+                weeklyAttendance: worker.weeklyAttendance || {
+                  sat: true,
+                  sun: true,
+                  mon: true,
+                  tue: true,
+                  wed: true,
+                  thu: true,
+                  fri: false,
+                },
+              }))
+            : state.staff,
           shops: Array.isArray(data.shops) ? data.shops : state.shops,
           sales: Array.isArray(data.sales) ? data.sales : state.sales,
           dailyExpenses: Array.isArray(data.dailyExpenses) ? data.dailyExpenses : state.dailyExpenses,
@@ -267,18 +294,26 @@ export const useBakeryStore = create(
       },
 
       // Manpower, Shifts & 7-Day Advance actions
-      toggleStaffAttendance: (staffId) => {
+      toggleStaffAttendance: (staffId, day) => {
+        const workingDays = ["sat", "sun", "mon", "tue", "wed", "thu"];
+        if (!workingDays.includes(day)) return;
         set((state) => ({
           staff: state.staff.map((worker) => {
             if (worker.id !== staffId) return worker;
-            const nextPresent = !worker.presentToday;
-            const nextDays = nextPresent
-              ? Math.min(7, worker.presentDaysLast7 + 1)
-              : Math.max(0, worker.presentDaysLast7 - 1);
+            const attendance = {
+              sat: true,
+              sun: true,
+              mon: true,
+              tue: true,
+              wed: true,
+              thu: true,
+              fri: false,
+              ...(worker.weeklyAttendance || {}),
+            };
+            attendance[day] = !attendance[day];
             return {
               ...worker,
-              presentToday: nextPresent,
-              presentDaysLast7: nextDays,
+              weeklyAttendance: { ...attendance, fri: false },
             };
           }),
         }));
@@ -301,11 +336,21 @@ export const useBakeryStore = create(
       },
 
       updateStaffPresentDays: (staffId, days) => {
-        const clamped = Math.min(7, Math.max(0, Number(days || 0)));
+        const workingDays = ["sat", "sun", "mon", "tue", "wed", "thu"];
+        const clamped = Math.min(6, Math.max(0, Number(days || 0)));
         set((state) => ({
           staff: state.staff.map((worker) =>
             worker.id === staffId
-              ? { ...worker, presentDaysLast7: clamped }
+              ? {
+                  ...worker,
+                  weeklyAttendance: workingDays.reduce(
+                    (attendance, day, index) => ({
+                      ...attendance,
+                      [day]: index < clamped,
+                    }),
+                    { fri: false }
+                  ),
+                }
               : worker
           ),
         }));
@@ -321,7 +366,7 @@ export const useBakeryStore = create(
           todayTask: todayTask.trim() || "General Bakery Duty",
           presentToday: true,
           dailySalary: Number(dailySalary || 0),
-          presentDaysLast7: 1,
+          weeklyAttendance: { sat: true, sun: true, mon: true, tue: true, wed: true, thu: true, fri: false },
           advancesLast7Days: [],
         };
         set((state) => ({
@@ -370,9 +415,11 @@ export const useBakeryStore = create(
         const worker = get().staff.find((w) => w.id === staffId);
         if (!worker) return null;
 
+        const presentDays = getStaffPresentDays(worker);
         const grossEarned =
-          Number(worker.dailySalary || 0) * Number(worker.presentDaysLast7 || 0);
+          Number(worker.dailySalary || 0) * presentDays;
         const advanceDeducted = getStaff7DayAdvanceTotal(worker);
+        const advancePayments = worker.advancesLast7Days || [];
         const netPaid = grossEarned - advanceDeducted;
 
         const settlement = {
@@ -381,9 +428,10 @@ export const useBakeryStore = create(
           staffName: worker.name,
           role: worker.role,
           date: getRelativeDate(0),
-          presentDays: worker.presentDaysLast7,
+          presentDays,
           grossEarned,
           advanceDeducted,
+          advancePayments,
           netPaid,
         };
 
@@ -393,7 +441,15 @@ export const useBakeryStore = create(
             w.id === staffId
               ? {
                   ...w,
-                  presentDaysLast7: w.presentToday ? 1 : 0,
+                  weeklyAttendance: {
+                    sat: false,
+                    sun: false,
+                    mon: false,
+                    tue: false,
+                    wed: false,
+                    thu: false,
+                    fri: false,
+                  },
                   advancesLast7Days: [],
                 }
               : w
@@ -484,7 +540,7 @@ export const useBakeryStore = create(
           type: "OUT",
           quantity: qty,
           unit: mat.unit,
-          cost: 0,
+          cost: Math.round(qty * Number(mat.unitPrice || 0)),
           date: date || getRelativeDate(0),
           note: note?.trim() || "Kitchen production usage",
         };
@@ -642,6 +698,31 @@ export const useBakeryStore = create(
         }));
 
         return { ok: true };
+      },
+
+      addWastageLoss: ({ itemName, qty, lossAmount, date, note }) => {
+        const quantity = Number(qty || 0);
+        const amount = Number(lossAmount || 0);
+        const cleanName = itemName?.trim();
+        if (!cleanName || quantity < 0 || amount <= 0) return false;
+
+        const cleanNote = note?.trim() || "Manually recorded wastage loss";
+        const wastage = {
+          id: `wl-report-${Date.now()}`,
+          itemName: cleanName,
+          qty: quantity,
+          lossAmount: amount,
+          date: date || getRelativeDate(0),
+          note: cleanNote,
+          productName: cleanName,
+          quantity,
+          lossValue: amount,
+          reason: cleanNote,
+        };
+        set((state) => ({
+          wastageLogs: [wastage, ...(state.wastageLogs || [])],
+        }));
+        return true;
       },
 
       addRawMaterial: ({ name, unit, currentStock, minAlertLevel, unitPrice }) => {
@@ -903,6 +984,29 @@ export const useBakeryStore = create(
       name: "bd-bakery-management-storage",
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
+        if (state?.staff) {
+          const workingDays = ["sat", "sun", "mon", "tue", "wed", "thu"];
+          state.setState({
+            staff: state.staff.map((worker) => {
+              if (worker.weeklyAttendance) {
+                return { ...worker, weeklyAttendance: { ...worker.weeklyAttendance, fri: false } };
+              }
+              const presentCount = Math.min(
+                6,
+                Math.max(0, Number(worker.presentDaysLast7 || 0))
+              );
+              const weeklyAttendance = workingDays.reduce(
+                (attendance, day, index) => ({
+                  ...attendance,
+                  [day]: index < presentCount,
+                }),
+                { fri: false }
+              );
+              const { presentDaysLast7, ...migratedWorker } = worker;
+              return { ...migratedWorker, weeklyAttendance };
+            }),
+          });
+        }
         state?.setHasHydrated(true);
       },
     }

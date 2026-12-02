@@ -21,6 +21,7 @@ import {
   useBakeryStore,
   formatBDT,
   getStaff7DayAdvanceTotal,
+  getStaffPresentDays,
   isWithinLast7Days,
 } from "@/store/useBakeryStore";
 import { SHIFTS, STAFF_ROLES, getRelativeDate } from "@/data/bakeryMockData";
@@ -32,9 +33,6 @@ export default function ManpowerPage() {
   const toggleStaffAttendance = useBakeryStore((s) => s.toggleStaffAttendance);
   const updateStaffShift = useBakeryStore((s) => s.updateStaffShift);
   const updateStaffTask = useBakeryStore((s) => s.updateStaffTask);
-  const updateStaffPresentDays = useBakeryStore(
-    (s) => s.updateStaffPresentDays
-  );
   const addStaffMember = useBakeryStore((s) => s.addStaffMember);
   const updateStaffMember = useBakeryStore((s) => s.updateStaffMember);
   const deleteStaffMember = useBakeryStore((s) => s.deleteStaffMember);
@@ -75,7 +73,7 @@ export default function ManpowerPage() {
   const totalActiveStaff = staff.length;
   const presentTodayCount = staff.filter((w) => w.presentToday).length;
   const totalNetWeeklyPayroll = staff.reduce((sum, w) => {
-    const gross = Number(w.dailySalary || 0) * Number(w.presentDaysLast7 || 0);
+    const gross = Number(w.dailySalary || 0) * getStaffPresentDays(w);
     const adv = getStaff7DayAdvanceTotal(w);
     return sum + (gross - adv);
   }, 0);
@@ -299,25 +297,6 @@ export default function ManpowerPage() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => toggleStaffAttendance(worker.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                        worker.presentToday
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
-                          : "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100"
-                      }`}
-                    >
-                      {worker.presentToday ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5" /> {t("present")}
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="w-3.5 h-3.5" /> {t("absent")}
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => openEditWorkerModal(worker)}
                       className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100 print:hidden"
                       aria-label="Edit worker"
@@ -335,6 +314,67 @@ export default function ManpowerPage() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                  </div>
+                </div>
+
+                {/* 7-Day Attendance Grid */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                      {t("attendanceWeek")}
+                    </p>
+                    <p className="text-xs font-bold text-emerald-700">
+                      {t("present")}: {getStaffPresentDays(worker)}/6
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {[
+                      ["sat", "daySat"],
+                      ["sun", "daySun"],
+                      ["mon", "dayMon"],
+                      ["tue", "dayTue"],
+                      ["wed", "dayWed"],
+                      ["thu", "dayThu"],
+                      ["fri", "dayFri"],
+                    ].map(([day, labelKey]) => {
+                      if (day === "fri") {
+                        return (
+                          <div key={day} className="text-center">
+                            <p className="text-[10px] font-bold text-stone-500 mb-1">
+                              {t(labelKey)}
+                            </p>
+                            <button
+                              type="button"
+                              disabled
+                              className="w-full py-1.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 cursor-not-allowed"
+                              title={t("fridayOffDay")}
+                            >
+                              {t("offDay")}
+                            </button>
+                          </div>
+                        );
+                      }
+                      const isPresent = worker.weeklyAttendance?.[day] === true;
+                      return (
+                        <div key={day} className="text-center">
+                          <p className="text-[10px] font-bold text-stone-500 mb-1">
+                            {t(labelKey)}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => toggleStaffAttendance(worker.id, day)}
+                            className={`w-full py-1.5 rounded-lg text-[10px] font-bold border transition-colors ${
+                              isPresent
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
+                                : "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100"
+                            }`}
+                            aria-label={`${t(labelKey)}: ${isPresent ? "P" : "A"}`}
+                          >
+                            {isPresent ? "P" : "A"}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -451,9 +491,10 @@ export default function ManpowerPage() {
               (adv) => isWithinLast7Days(adv.date)
             );
             const advanceTotal = getStaff7DayAdvanceTotal(worker);
+            const presentDays = getStaffPresentDays(worker);
             const grossEarned =
               Number(worker.dailySalary || 0) *
-              Number(worker.presentDaysLast7 || 0);
+              presentDays;
             const netPayable = grossEarned - advanceTotal;
 
             return (
@@ -480,35 +521,9 @@ export default function ManpowerPage() {
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         {t("presentLast7Days")}:
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateStaffPresentDays(
-                              worker.id,
-                              worker.presentDaysLast7 - 1
-                            )
-                          }
-                          className="w-5 h-5 rounded bg-stone-100 hover:bg-stone-200 font-bold text-stone-700 print:hidden"
-                          aria-label="Decrease present days"
-                        >
-                          -
-                        </button>
                         <strong className="text-stone-900 tabular-nums">
-                          {worker.presentDaysLast7}/7 {t("daysUnit")}
+                          {presentDays}/6 {t("workingDaysSix")}
                         </strong>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateStaffPresentDays(
-                              worker.id,
-                              worker.presentDaysLast7 + 1
-                            )
-                          }
-                          className="w-5 h-5 rounded bg-stone-100 hover:bg-stone-200 font-bold text-stone-700 print:hidden"
-                          aria-label="Increase present days"
-                        >
-                          +
-                        </button>
                       </span>
                     </div>
                   </div>

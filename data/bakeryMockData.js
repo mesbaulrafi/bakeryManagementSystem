@@ -250,7 +250,7 @@ export function createInitialBakeryData() {
       todayTask: "Dough Mixing & Oven",
       presentToday: true,
       dailySalary: 950,
-      presentDaysLast7: 6,
+      weeklyAttendance: { sat: true, sun: true, mon: true, tue: true, wed: true, thu: true, fri: false },
       advancesLast7Days: [
         { id: "adv-1", date: threeDaysAgo, amount: 800, note: "Family bazar kharcha" },
         { id: "adv-2", date: yesterday, amount: 500, note: "Mobile & lunch cash" },
@@ -265,7 +265,7 @@ export function createInitialBakeryData() {
       todayTask: "Cream Cake Icing",
       presentToday: true,
       dailySalary: 800,
-      presentDaysLast7: 7,
+      weeklyAttendance: { sat: true, sun: true, mon: true, tue: true, wed: true, thu: true, fri: false },
       advancesLast7Days: [
         { id: "adv-3", date: fourDaysAgo, amount: 600, note: "Medicine & rickshaw fare" },
         { id: "adv-4", date: today, amount: 400, note: "Afternoon snack & advance" },
@@ -280,7 +280,7 @@ export function createInitialBakeryData() {
       todayTask: "Evening Toast Biscuit Baking",
       presentToday: true,
       dailySalary: 700,
-      presentDaysLast7: 6,
+      weeklyAttendance: { sat: true, sun: true, mon: true, tue: false, wed: true, thu: true, fri: false },
       advancesLast7Days: [
         { id: "adv-5", date: twoDaysAgo, amount: 700, note: "House rent partial" },
       ],
@@ -294,7 +294,7 @@ export function createInitialBakeryData() {
       todayTask: "Ruti Packaging & Delivery",
       presentToday: true,
       dailySalary: 550,
-      presentDaysLast7: 6,
+      weeklyAttendance: { sat: true, sun: true, mon: true, tue: true, wed: true, thu: true, fri: false },
       advancesLast7Days: [
         { id: "adv-6", date: fiveDaysAgo, amount: 300, note: "Daily kharcha" },
         { id: "adv-7", date: yesterday, amount: 250, note: "Tea & fuel tip" },
@@ -309,7 +309,7 @@ export function createInitialBakeryData() {
       todayTask: "Overnight Milk Ruti Preparation",
       presentToday: false,
       dailySalary: 720,
-      presentDaysLast7: 5,
+      weeklyAttendance: { sat: true, sun: true, mon: false, tue: true, wed: true, thu: false, fri: false },
       advancesLast7Days: [
         { id: "adv-8", date: threeDaysAgo, amount: 500, note: "Emergency home send (bKash)" },
       ],

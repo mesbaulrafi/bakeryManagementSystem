@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ShoppingBag,
+  FileSpreadsheet,
   Users,
   Package,
   Wheat,
@@ -44,6 +45,14 @@ const NAV_ITEMS = [
     icon: ShoppingBag,
     titleKey: "navSalesTitle",
     subKey: "navSalesSub",
+  },
+  {
+    href: "/reports",
+    labelKey: "navReports",
+    mobileLabelKey: "navReportsMobile",
+    icon: FileSpreadsheet,
+    titleKey: "navReportsTitle",
+    subKey: "navReportsSub",
   },
   {
     href: "/manpower",
@@ -184,9 +193,18 @@ export default function AppShell({ children }) {
 
   const handleExportStaffCsv = () => {
     const rows = useBakeryStore.getState().staff || [];
-    const header = toCsvRow(["Name", "Phone", "Role", "Shift", "Daily Salary", "Present Days (7d)"]);
+    const header = toCsvRow(["Name", "Phone", "Role", "Shift", "Daily Salary", "Present Days (Sat-Thu)"]);
     const body = rows.map((w) =>
-      toCsvRow([w.name, w.phone, w.role, w.shift, w.dailySalary, w.presentDaysLast7])
+      toCsvRow([
+        w.name,
+        w.phone,
+        w.role,
+        w.shift,
+        w.dailySalary,
+        ["sat", "sun", "mon", "tue", "wed", "thu"].filter(
+          (day) => w.weeklyAttendance?.[day] === true
+        ).length,
+      ])
     );
     downloadFile([header, ...body].join("\n"), `staff-${formatLocalDate()}.csv`, "text/csv;charset=utf-8;");
     showToast("Staff CSV exported.");
@@ -251,7 +269,7 @@ export default function AppShell({ children }) {
     <div className="min-h-screen bg-[#FAF7F2] text-stone-900 flex flex-col md:flex-row">
       {/* Desktop Collapsible Left Sidebar */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 bg-[#2A1A10] text-amber-50 border-r border-amber-950/40 transition-all duration-200 print:hidden ${
+        className={`hidden md:flex flex-col shrink-0 bg-secondary text-amber-50 border-r border-amber-950/40 transition-all duration-200 print:hidden lg:fixed lg:inset-y-0 lg:left-0 lg:h-screen lg:z-40 ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
@@ -310,34 +328,14 @@ export default function AppShell({ children }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-amber-900/50 space-y-2">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            title={t("printReport")}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-amber-100/85 hover:bg-white/10 hover:text-white transition-colors ${
-              collapsed ? "justify-center" : ""
-            }`}
-          >
-            <Printer className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{t("printReport")}</span>}
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmResetOpen(true)}
-            title={t("resetDemoData")}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-rose-200 hover:bg-rose-500/20 hover:text-rose-100 transition-colors ${
-              collapsed ? "justify-center" : ""
-            }`}
-          >
-            <RotateCcw className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>{t("resetDemoData")}</span>}
-          </button>
-        </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+      <div
+        className={`flex-1 flex flex-col min-w-0 pb-20 md:pb-0 ${
+          collapsed ? "lg:ml-20" : "lg:ml-64"
+        }`}
+      >
         {/* Print-only Executive Header */}
         <div className="hidden print:block border-b-2 border-stone-800 pb-3 mb-4 px-4 pt-2">
           <div className="flex items-center justify-between">
@@ -357,7 +355,7 @@ export default function AppShell({ children }) {
         <header className="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-md border-b border-stone-200/80 px-4 sm:px-6 py-3 print:hidden">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="md:hidden w-8 h-8 rounded-lg bg-[#2A1A10] text-amber-400 flex items-center justify-center shrink-0">
+              <div className="md:hidden w-8 h-8 rounded-lg bg-secondary text-amber-400 flex items-center justify-center shrink-0">
                 <Croissant className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -467,7 +465,7 @@ export default function AppShell({ children }) {
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] print:hidden"
       >
-        <div className="grid grid-cols-6 h-16">
+        <div className="grid grid-cols-7 h-16">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -586,7 +584,7 @@ export default function AppShell({ children }) {
                 onClick={() => setLanguage("en")}
                 className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                   language === "en"
-                    ? "bg-[#2A1A10] text-white border-[#2A1A10]"
+                    ? "bg-secondary text-white border-secondary"
                     : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
                 }`}
               >
@@ -597,7 +595,7 @@ export default function AppShell({ children }) {
                 onClick={() => setLanguage("bn")}
                 className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                   language === "bn"
-                    ? "bg-[#2A1A10] text-white border-[#2A1A10]"
+                    ? "bg-secondary text-white border-secondary"
                     : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
                 }`}
               >
@@ -663,7 +661,7 @@ export default function AppShell({ children }) {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-[#2A1A10] text-white hover:bg-stone-800"
+              className="px-4 py-2 rounded-xl text-sm font-bold bg-secondary text-white hover:bg-stone-800"
             >
               {t("saveProfile")}
             </button>
