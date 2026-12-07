@@ -6,8 +6,11 @@ import {
   deleteRecipe,
   confirmDoughBatch,
 } from "../controllers/doughController.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+router.use(protect, authorize("OWNER", "HEAD_BAKER"));
 
 router.get("/", getDough);
 router.post("/recipes", createRecipe);

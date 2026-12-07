@@ -340,6 +340,22 @@ export const translations = {
     expenseStaffMeals: "Staff Nasta & Tea",
     expensePackagingMisc: "Packaging & Misc",
     expenseEquipmentRepair: "Equipment / Repair",
+
+    // Auth & Roles
+    loginTitle: "Sign In to BakeryOps",
+    loginSubtitle: "Enter your email or phone and password to continue",
+    loginIdentifierLabel: "Email or Phone",
+    loginIdentifierPlaceholder: "e.g. owner@bakery.bd or 01700-000000",
+    loginPasswordLabel: "Password",
+    loginPasswordPlaceholder: "Enter your password",
+    loginButton: "Sign In",
+    signingIn: "Signing in...",
+    demoLoginTitle: "Quick Demo Login",
+    demoLoginSubtitle: "One-click sign in by role",
+    logout: "Logout",
+    roleOwner: "Owner",
+    roleManager: "Manager",
+    roleHeadBaker: "Head Baker",
   },
   bn: {
     // Common
@@ -682,6 +698,22 @@ export const translations = {
     expenseStaffMeals: "স্টাফ নাস্তা ও চা",
     expensePackagingMisc: "প্যাকেজিং ও বিবিধ",
     expenseEquipmentRepair: "সরঞ্জাম / মেরামত",
+
+    // Auth & Roles
+    loginTitle: "বেকারি অপস-এ সাইন ইন করুন",
+    loginSubtitle: "চালিয়ে যেতে আপনার ইমেইল বা ফোন এবং পাসওয়ার্ড দিন",
+    loginIdentifierLabel: "ইমেইল বা ফোন",
+    loginIdentifierPlaceholder: "যেমন: owner@bakery.bd বা 01700-000000",
+    loginPasswordLabel: "পাসওয়ার্ড",
+    loginPasswordPlaceholder: "আপনার পাসওয়ার্ড দিন",
+    loginButton: "সাইন ইন",
+    signingIn: "সাইন ইন হচ্ছে...",
+    demoLoginTitle: "দ্রুত ডেমো লগইন",
+    demoLoginSubtitle: "ভূমিকা অনুযায়ী এক-ক্লিকে সাইন ইন করুন",
+    logout: "লগআউট",
+    roleOwner: "মালিক",
+    roleManager: "ম্যানেজার",
+    roleHeadBaker: "প্রধান কারিগর",
   },
 };
 

@@ -98,7 +98,7 @@ export default function DoughPage() {
     };
   }, [doughRecipes, batchCounts, rawMaterials]);
 
-  const handleConfirmBatch = () => {
+  const handleConfirmBatch = async () => {
     setBatchError("");
     if (preview.totalBatches <= 0) {
       setBatchError("কমপক্ষে ১টি খামিরের কাজ (batch) সিলেক্ট করুন।");
@@ -118,9 +118,9 @@ export default function DoughPage() {
         batchCount: Number(batchCount),
       }));
 
-    const res = confirmDoughBatch({ date: today, entries });
-    if (!res.ok) {
-      setBatchError(res.error || "Could not confirm dough batch.");
+    const res = await confirmDoughBatch({ date: today, entries });
+    if (!res?.ok) {
+      setBatchError(res?.error || "Dough batch confirmation failed.");
       return;
     }
 

@@ -8,8 +8,11 @@ import {
   giveAdvance,
   settleWeek,
 } from "../controllers/manpowerController.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+router.use(protect, authorize("OWNER"));
 
 router.get("/", getManpower);
 router.post("/staff", createStaff);

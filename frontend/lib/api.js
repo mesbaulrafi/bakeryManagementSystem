@@ -27,6 +27,16 @@ export async function apiRequest(endpoint, options = {}) {
 
   const data = await response.json().catch(() => ({}));
 
+  const isLoginRequest = endpoint.includes("/auth/login");
+  if (response.status === 401 && !isLoginRequest && typeof window !== "undefined") {
+    window.localStorage.removeItem("bakery_auth_token");
+    window.localStorage.removeItem("bakery_current_user");
+    window.dispatchEvent(new Event("bakery:unauthorized"));
+    if (window.location.pathname !== "/login") {
+      window.location.replace("/login");
+    }
+  }
+
   if (!response.ok || data?.ok === false) {
     throw new Error(data?.error || data?.message || `Request failed (${response.status})`);
   }

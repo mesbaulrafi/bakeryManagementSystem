@@ -1,9 +1,29 @@
-import fs from "fs/promises";
-import path from "path";
-import { fileURLToPath } from "url";
+import mongoose from "mongoose";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_PATH = path.join(__dirname, "..", "data", "db.json");
+const BakeryStateSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, unique: true, default: "main" },
+    rawMaterials: { type: Array, default: [] },
+    materialLogs: { type: Array, default: [] },
+    products: { type: Array, default: [] },
+    productionLogs: { type: Array, default: [] },
+    wastageLogs: { type: Array, default: [] },
+    doughRecipes: { type: Array, default: [] },
+    dailyDoughLogs: { type: Array, default: [] },
+    staff: { type: Array, default: [] },
+    shops: { type: Array, default: [] },
+    sales: { type: Array, default: [] },
+    dailyExpenses: { type: Array, default: [] },
+    salarySettlements: { type: Array, default: [] },
+    shopProfile: { type: Object, default: {} },
+    language: { type: String, default: "en" },
+    updatedAt: { type: String, default: () => new Date().toISOString() },
+  },
+  { minimize: false }
+);
+
+const BakeryState =
+  mongoose.models.BakeryState || mongoose.model("BakeryState", BakeryStateSchema);
 
 export function formatLocalDate(date = new Date()) {
   const year = date.getFullYear();
@@ -93,22 +113,41 @@ export function buildDefaultDb() {
   };
 }
 
-export async function readDb() {
-  try {
-    const raw = await fs.readFile(DB_PATH, "utf-8");
-    return JSON.parse(raw);
-  } catch {
-    const fresh = buildDefaultDb();
-    await writeDb(fresh);
-    return fresh;
+export async function connectDB() {
+  if (mongoose.connection.readyState >= 1) return;
+  const uri = process.env.MONGO_URI;
+  if (!uri) {
+    throw new Error("MONGO_URI is not defined in .env");
   }
+  await mongoose.connect(uri);
+  console.log("Connected to MongoDB Atlas");
+}
+
+export async function readDb() {
+  await connectDB();
+  let doc = await BakeryState.findOne({ key: "main" }).lean();
+  if (!doc) {
+    const fresh = buildDefaultDb();
+    doc = await writeDb(fresh);
+  }
+  return doc;
 }
 
 export async function writeDb(data) {
-  const payload = { ...data, updatedAt: new Date().toISOString() };
-  await fs.mkdir(path.dirname(DB_PATH), { recursive: true });
-  await fs.writeFile(DB_PATH, JSON.stringify(payload, null, 2), "utf-8");
-  return payload;
+  await connectDB();
+  const payload = {
+    ...data,
+    key: "main",
+    updatedAt: new Date().toISOString(),
+  };
+  delete payload._id;
+  delete payload.__v;
+  const updated = await BakeryState.findOneAndUpdate(
+    { key: "main" },
+    { $set: payload },
+    { upsert: true, new: true, lean: true }
+  );
+  return updated;
 }
 
 export async function resetDb() {

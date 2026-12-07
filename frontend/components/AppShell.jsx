@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -23,6 +23,7 @@ import {
   Languages,
   Download,
   Upload,
+  LogOut,
 } from "lucide-react";
 import { useBakeryStore } from "@/store/useBakeryStore";
 import { formatLocalDate } from "@/data/bakeryMockData";
@@ -88,16 +89,33 @@ const NAV_ITEMS = [
   },
 ];
 
+const ROLE_ALLOWED_ROUTES = {
+  OWNER: ["/", "/sales", "/reports", "/manpower", "/stock", "/dough", "/expenses"],
+  MANAGER: ["/", "/sales", "/stock"],
+  HEAD_BAKER: ["/dough", "/stock"],
+};
+
+const ROLE_LABEL_KEYS = {
+  OWNER: "roleOwner",
+  MANAGER: "roleManager",
+  HEAD_BAKER: "roleHeadBaker",
+};
+
 export default function AppShell({ children }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const resetDemoData = useBakeryStore((s) => s.resetDemoData);
   const fetchAllData = useBakeryStore((s) => s.fetchAllData);
   const isLoading = useBakeryStore((s) => s.isLoading);
   const hasHydrated = useBakeryStore((s) => s._hasHydrated);
+  const token = useBakeryStore((s) => s.token);
+  const currentUser = useBakeryStore((s) => s.currentUser);
+  const logout = useBakeryStore((s) => s.logout);
   const toast = useBakeryStore((s) => s.toast);
   const showToast = useBakeryStore((s) => s.showToast);
   const clearToast = useBakeryStore((s) => s.clearToast);
@@ -113,9 +131,68 @@ export default function AppShell({ children }) {
   const importBackupData = useBakeryStore((s) => s.importBackupData);
   const t = getTranslator(language);
 
+  const allowedRoutes = useMemo(() => {
+    const role = currentUser?.role;
+    return ROLE_ALLOWED_ROUTES[role] || [];
+  }, [currentUser?.role]);
+
+  const visibleNavItems = useMemo(() => {
+    if (!currentUser) return [];
+    return NAV_ITEMS.filter((item) => allowedRoutes.includes(item.href));
+  }, [currentUser, allowedRoutes]);
+
   useEffect(() => {
+    // Hydrate auth state from localStorage before running route guards
+    if (typeof window !== "undefined") {
+      const savedToken = window.localStorage.getItem("bakery_auth_token");
+      const savedUserRaw = window.localStorage.getItem("bakery_current_user");
+      let savedUser = null;
+      if (savedUserRaw) {
+        try {
+          savedUser = JSON.parse(savedUserRaw);
+        } catch {
+          window.localStorage.removeItem("bakery_current_user");
+        }
+      }
+      if (savedToken && savedUser && (!token || !currentUser)) {
+        useBakeryStore.setState({ token: savedToken, currentUser: savedUser });
+      }
+    }
+    setAuthReady(true);
+  }, [token, currentUser]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+      router.replace("/login");
+    };
+    window.addEventListener("bakery:unauthorized", handleUnauthorized);
+    return () => window.removeEventListener("bakery:unauthorized", handleUnauthorized);
+  }, [logout, router]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (pathname === "/login") return;
+
+    if (!token || !currentUser) {
+      router.replace("/login");
+      return;
+    }
+
+    if (currentUser.role === "HEAD_BAKER" && pathname === "/") {
+      router.replace("/dough");
+      return;
+    }
+
+    if (allowedRoutes.length > 0 && !allowedRoutes.includes(pathname)) {
+      router.replace(currentUser.role === "HEAD_BAKER" ? "/dough" : "/");
+    }
+  }, [authReady, pathname, token, currentUser, allowedRoutes, router]);
+
+  useEffect(() => {
+    if (!authReady || !token || !currentUser || pathname === "/login") return;
     fetchAllData();
-  }, [fetchAllData]);
+  }, [authReady, token, currentUser, pathname, fetchAllData]);
 
   const downloadFile = (content, filename, mimeType) => {
     const blob = new Blob([content], { type: mimeType });
@@ -254,8 +331,27 @@ export default function AppShell({ children }) {
     return () => clearTimeout(timer);
   }, [toast, clearToast]);
 
+  const handleLogout = () => {
+    logout();
+    router.replace("/login");
+  };
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  if (!authReady || !token || !currentUser) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-600 border-t-transparent" />
+      </div>
+    );
+  }
+
   const currentNav =
-    NAV_ITEMS.find((item) => item.href === pathname) || NAV_ITEMS[0];
+    visibleNavItems.find((item) => item.href === pathname) ||
+    visibleNavItems[0] ||
+    NAV_ITEMS[0];
 
   const handleConfirmReset = () => {
     resetDemoData();
@@ -312,7 +408,7 @@ export default function AppShell({ children }) {
         </div>
 
         <nav className="flex-1 p-3 space-y-1.5">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -376,6 +472,14 @@ export default function AppShell({ children }) {
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 border border-stone-200/80 text-xs">
+                <span className="font-semibold text-stone-800 truncate max-w-[120px]">
+                  {currentUser.name}
+                </span>
+                <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 font-semibold text-[10px]">
+                  {t(ROLE_LABEL_KEYS[currentUser.role] || "roleOwner")}
+                </span>
+              </div>
               <span className="hidden lg:inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-100/80 text-amber-900 text-xs font-medium border border-amber-200/80">
                 {todayDisplay}
               </span>
@@ -388,15 +492,27 @@ export default function AppShell({ children }) {
                 <Languages className="w-3.5 h-3.5" />
                 <span>{language === "en" ? "বাংলা" : "EN"}</span>
               </button>
-              <button
-                type="button"
-                onClick={openSettings}
-                title={t("bakeryProfileSettings")}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-50 transition-colors"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t("settings")}</span>
-              </button>
+              {currentUser.role === "OWNER" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={openSettings}
+                    title={t("bakeryProfileSettings")}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-50 transition-colors"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t("settings")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t("resetDemoData")}</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -407,11 +523,12 @@ export default function AppShell({ children }) {
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmResetOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors"
+                onClick={handleLogout}
+                title={t("logout")}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-stone-300 text-stone-700 hover:bg-stone-100 transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t("resetDemoData")}</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t("logout")}</span>
               </button>
             </div>
           </div>
@@ -472,8 +589,13 @@ export default function AppShell({ children }) {
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] print:hidden"
       >
-        <div className="grid grid-cols-7 h-16">
-          {NAV_ITEMS.map((item) => {
+        <div
+          className="grid h-16"
+          style={{
+            gridTemplateColumns: `repeat(${visibleNavItems.length || 1}, minmax(0, 1fr))`,
+          }}
+        >
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (

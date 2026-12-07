@@ -8,8 +8,11 @@ import {
   getExpenses,
   createExpense,
 } from "../controllers/salesController.js";
+import { protect, authorize } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+router.use(protect, authorize("OWNER", "MANAGER"));
 
 router.get("/shops", getShops);
 router.post("/shops", createShop);

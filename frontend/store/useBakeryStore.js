@@ -96,6 +96,8 @@ export const useBakeryStore = create(
       salarySettlements: [],
       shopProfile: defaultShopProfile,
       language: "en",
+      token: null,
+      currentUser: null,
       _hasHydrated: false,
       isLoading: false,
       error: null,
@@ -106,9 +108,96 @@ export const useBakeryStore = create(
         set({ toast: { id: Date.now(), message, type } }),
       clearToast: () => set({ toast: null }),
 
-      fetchAllData: async () => {
+      login: async (identifier, password) => {
         set({ isLoading: true, error: null });
         try {
+          const res = await apiRequest("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ email: identifier, identifier, password }),
+          });
+          const token = res.token || res.data?.token;
+          const user = res.user || res.data?.user;
+          if (!token || !user) {
+            throw new Error(res.message || res.error || "Invalid login response from server.");
+          }
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("bakery_auth_token", token);
+            window.localStorage.setItem("bakery_current_user", JSON.stringify(user));
+          }
+          set({ token, currentUser: user, isLoading: false, error: null });
+          // Kick off role-permitted data fetch without blocking navigation
+          get().fetchAllData();
+          return { ok: true, user };
+        } catch (err) {
+          const message = err?.message || "Login failed.";
+          set({ isLoading: false, error: message });
+          return { ok: false, error: message };
+        }
+      },
+
+      logout: () => {
+        if (typeof window !== "undefined") {
+          window.localStorage.removeItem("bakery_auth_token");
+          window.localStorage.removeItem("bakery_current_user");
+        }
+        set({ token: null, currentUser: null, error: null });
+      },
+
+      fetchAllData: async () => {
+        const role = get().currentUser?.role;
+        set({ isLoading: true, error: null });
+        try {
+          if (role === "HEAD_BAKER") {
+            const [doughRes, stockRes] = await Promise.allSettled([
+              apiRequest("/dough"),
+              apiRequest("/stock"),
+            ]);
+            const doughData =
+              doughRes.status === "fulfilled" ? doughRes.value?.data || doughRes.value : {};
+            const stockData =
+              stockRes.status === "fulfilled" ? stockRes.value?.data || stockRes.value : {};
+            set((prev) => ({
+              doughRecipes: normalizeIds(doughData.doughRecipes ?? prev.doughRecipes),
+              dailyDoughLogs: normalizeIds(doughData.dailyDoughLogs ?? prev.dailyDoughLogs),
+              rawMaterials: normalizeIds(stockData.rawMaterials ?? prev.rawMaterials),
+              materialLogs: normalizeIds(stockData.materialLogs ?? prev.materialLogs),
+              products: normalizeIds(stockData.products ?? prev.products),
+              productionLogs: normalizeIds(stockData.productionLogs ?? prev.productionLogs),
+              wastageLogs: normalizeIds(stockData.wastageLogs ?? prev.wastageLogs),
+              _hasHydrated: true,
+              isLoading: false,
+              error: null,
+            }));
+            return { ok: true };
+          }
+
+          if (role === "MANAGER") {
+            const [salesRes, shopsRes, stockRes] = await Promise.allSettled([
+              apiRequest("/sales"),
+              apiRequest("/shops"),
+              apiRequest("/stock"),
+            ]);
+            const salesData =
+              salesRes.status === "fulfilled" ? salesRes.value?.data || salesRes.value : {};
+            const shopsData =
+              shopsRes.status === "fulfilled" ? shopsRes.value?.data || shopsRes.value : {};
+            const stockData =
+              stockRes.status === "fulfilled" ? stockRes.value?.data || stockRes.value : {};
+            set((prev) => ({
+              sales: normalizeIds(Array.isArray(salesData) ? salesData : salesData.sales ?? prev.sales),
+              shops: normalizeIds(Array.isArray(shopsData) ? shopsData : shopsData.shops ?? prev.shops),
+              rawMaterials: normalizeIds(stockData.rawMaterials ?? prev.rawMaterials),
+              materialLogs: normalizeIds(stockData.materialLogs ?? prev.materialLogs),
+              products: normalizeIds(stockData.products ?? prev.products),
+              productionLogs: normalizeIds(stockData.productionLogs ?? prev.productionLogs),
+              wastageLogs: normalizeIds(stockData.wastageLogs ?? prev.wastageLogs),
+              _hasHydrated: true,
+              isLoading: false,
+              error: null,
+            }));
+            return { ok: true };
+          }
+
           const res = await apiRequest("/bakery");
           const data = res.data || {};
           set({
@@ -902,20 +991,40 @@ export const useBakeryStore = create(
           });
           set((prev) => ({
             rawMaterials: normalizeIds(res.rawMaterials),
-            materialLogs: [...(res.materialLogs || []), ...(prev.materialLogs || [])],
+            materialLogs: [...normalizeIds(res.materialLogs || []), ...(prev.materialLogs || [])],
             dailyDoughLogs: [res.log, ...(prev.dailyDoughLogs || [])],
           }));
           return { ok: true, log: res.log };
         } catch (err) {
-          return { ok: false, error: err.message };
+          const errorMessage = err?.message || "Failed to confirm dough batch.";
+          set({ error: errorMessage });
+          return { ok: false, error: errorMessage };
         }
       },
     }),
     {
       name: "bd-bakery-management-storage",
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ language: state.language }),
+      partialize: (state) => ({
+        language: state.language,
+        token: state.token,
+        currentUser: state.currentUser,
+      }),
       onRehydrateStorage: () => (state) => {
+        if (typeof window !== "undefined" && state) {
+          const savedToken = window.localStorage.getItem("bakery_auth_token");
+          const savedUserRaw = window.localStorage.getItem("bakery_current_user");
+          if (savedToken && !state.token) {
+            state.token = savedToken;
+          }
+          if (savedUserRaw && !state.currentUser) {
+            try {
+              state.currentUser = JSON.parse(savedUserRaw);
+            } catch {
+              window.localStorage.removeItem("bakery_current_user");
+            }
+          }
+        }
         state?.setHasHydrated(true);
       },
     }
