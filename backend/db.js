@@ -51,7 +51,7 @@ export function buildDefaultDb() {
         category: "Bread & Ruti",
         ingredients: [
           { materialId: "rm-1", quantity: 45 },
-          { materialId: "rm-2", quantity: 10 },
+          { materialId: "rm-2", quantity: 15 },
           { materialId: "rm-3", quantity: 3 },
           { materialId: "rm-4", quantity: 1 },
         ],

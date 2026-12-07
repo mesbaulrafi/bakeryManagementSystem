@@ -8,7 +8,7 @@ export const notFound = (req, res, next) => {
 };
 
 /**
- * Global error handler returning consistent JSON error responses.
+ * Global error handler returning consistent.
  */
 export const errorHandler = (err, _req, res, _next) => {
   const statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
