@@ -6,6 +6,32 @@ import {
   createInitialBakeryData,
   getRelativeDate,
 } from "@/data/bakeryMockData";
+import { apiRequest } from "@/lib/api";
+
+function normalizeIds(items) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) =>
+    item && item._id && !item.id ? { ...item, id: item._id } : item
+  );
+}
+
+function extractDbPayload(state) {
+  return {
+    rawMaterials: state.rawMaterials,
+    materialLogs: state.materialLogs,
+    products: state.products,
+    productionLogs: state.productionLogs,
+    wastageLogs: state.wastageLogs,
+    doughRecipes: state.doughRecipes,
+    dailyDoughLogs: state.dailyDoughLogs,
+    staff: state.staff,
+    salarySettlements: state.salarySettlements,
+    shops: state.shops,
+    sales: state.sales,
+    dailyExpenses: state.dailyExpenses,
+    shopProfile: state.shopProfile,
+  };
+}
 
 export function isWithinLast7Days(dateStr) {
   if (!dateStr) return false;
@@ -71,12 +97,60 @@ export const useBakeryStore = create(
       shopProfile: defaultShopProfile,
       language: "en",
       _hasHydrated: false,
+      isLoading: false,
+      error: null,
       toast: null,
 
       setHasHydrated: (state) => set({ _hasHydrated: state }),
       showToast: (message, type = "success") =>
         set({ toast: { id: Date.now(), message, type } }),
       clearToast: () => set({ toast: null }),
+
+      fetchAllData: async () => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await apiRequest("/bakery");
+          const data = res.data || {};
+          set({
+            rawMaterials: normalizeIds(data.rawMaterials),
+            materialLogs: normalizeIds(data.materialLogs),
+            products: normalizeIds(data.products),
+            productionLogs: normalizeIds(data.productionLogs),
+            wastageLogs: normalizeIds(data.wastageLogs),
+            doughRecipes: normalizeIds(data.doughRecipes),
+            dailyDoughLogs: normalizeIds(data.dailyDoughLogs),
+            staff: normalizeIds(data.staff),
+            salarySettlements: normalizeIds(data.salarySettlements),
+            shops: normalizeIds(data.shops),
+            sales: normalizeIds(data.sales),
+            dailyExpenses: normalizeIds(data.dailyExpenses),
+            shopProfile: data.shopProfile || defaultShopProfile,
+            _hasHydrated: true,
+            isLoading: false,
+            error: null,
+          });
+          return { ok: true };
+        } catch (err) {
+          set({
+            isLoading: false,
+            error: err.message || "Failed to load bakery data",
+            _hasHydrated: true,
+          });
+          return { ok: false, error: err.message };
+        }
+      },
+
+      syncToBackend: async () => {
+        try {
+          const payload = extractDbPayload(get());
+          await apiRequest("/bakery", {
+            method: "POST",
+            body: JSON.stringify({ action: "restore", data: payload }),
+          });
+        } catch (err) {
+          set({ error: err.message || "Failed to sync changes" });
+        }
+      },
       updateShopProfile: (profile) =>
         set((state) => ({
           shopProfile: { ...state.shopProfile, ...profile },
@@ -116,39 +190,52 @@ export const useBakeryStore = create(
         return true;
       },
 
-      resetDemoData: () => {
-        const fresh = createInitialBakeryData();
-        set({
-          rawMaterials: fresh.rawMaterials,
-          materialLogs: fresh.materialLogs,
-          products: fresh.products,
-          productionLogs: fresh.productionLogs,
-          wastageLogs: fresh.wastageLogs,
-          doughRecipes: fresh.doughRecipes,
-          dailyDoughLogs: fresh.dailyDoughLogs,
-          staff: fresh.staff,
-          shops: fresh.shops,
-          sales: fresh.sales,
-          dailyExpenses: fresh.dailyExpenses,
-          salarySettlements: [],
-          shopProfile: defaultShopProfile,
-          language: "en",
-        });
+      resetDemoData: async () => {
+        try {
+          const res = await apiRequest("/bakery", {
+            method: "POST",
+            body: JSON.stringify({ action: "reset" }),
+          });
+          const fresh = res.data || createInitialBakeryData();
+          set({
+            rawMaterials: normalizeIds(fresh.rawMaterials),
+            materialLogs: normalizeIds(fresh.materialLogs),
+            products: normalizeIds(fresh.products),
+            productionLogs: normalizeIds(fresh.productionLogs),
+            wastageLogs: normalizeIds(fresh.wastageLogs),
+            doughRecipes: normalizeIds(fresh.doughRecipes),
+            dailyDoughLogs: normalizeIds(fresh.dailyDoughLogs),
+            staff: normalizeIds(fresh.staff),
+            shops: normalizeIds(fresh.shops),
+            sales: normalizeIds(fresh.sales),
+            dailyExpenses: normalizeIds(fresh.dailyExpenses),
+            salarySettlements: normalizeIds(fresh.salarySettlements || []),
+            shopProfile: fresh.shopProfile || defaultShopProfile,
+            language: "en",
+          });
+          return { ok: true };
+        } catch (err) {
+          set({ error: err.message });
+          return { ok: false, error: err.message };
+        }
       },
 
       // Wholesale Shops & Sales Baki actions
-      addShop: ({ shopName, proprietorName, phone, area }) => {
-        const newShop = {
-          id: `shop-${Date.now()}`,
-          shopName: shopName.trim(),
-          proprietorName: proprietorName?.trim() || "",
-          phone: phone?.trim() || "N/A",
-          area: area?.trim() || "",
-        };
-        set((state) => ({
-          shops: [...(state.shops || []), newShop],
-        }));
-        return newShop;
+      addShop: async ({ shopName, proprietorName, phone, area }) => {
+        try {
+          const res = await apiRequest("/shops", {
+            method: "POST",
+            body: JSON.stringify({ shopName, proprietorName, phone, area }),
+          });
+          const newShop = res.shop;
+          set((state) => ({
+            shops: [...(state.shops || []), newShop],
+          }));
+          return newShop;
+        } catch (err) {
+          set({ error: err.message });
+          return null;
+        }
       },
 
       addSaleOrder: ({
@@ -294,29 +381,20 @@ export const useBakeryStore = create(
       },
 
       // Manpower, Shifts & 7-Day Advance actions
-      toggleStaffAttendance: (staffId, day) => {
+      toggleStaffAttendance: async (staffId, day) => {
         const workingDays = ["sat", "sun", "mon", "tue", "wed", "thu"];
         if (!workingDays.includes(day)) return;
-        set((state) => ({
-          staff: state.staff.map((worker) => {
-            if (worker.id !== staffId) return worker;
-            const attendance = {
-              sat: true,
-              sun: true,
-              mon: true,
-              tue: true,
-              wed: true,
-              thu: true,
-              fri: false,
-              ...(worker.weeklyAttendance || {}),
-            };
-            attendance[day] = !attendance[day];
-            return {
-              ...worker,
-              weeklyAttendance: { ...attendance, fri: false },
-            };
-          }),
-        }));
+        try {
+          const res = await apiRequest(`/manpower/staff/${staffId}/attendance`, {
+            method: "PATCH",
+            body: JSON.stringify({ day }),
+          });
+          set((state) => ({
+            staff: state.staff.map((w) => (w.id === staffId ? res.staff : w)),
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
       updateStaffShift: (staffId, shift) => {
@@ -411,156 +489,77 @@ export const useBakeryStore = create(
         }));
       },
 
-      settleStaffWeeklySalary: (staffId) => {
-        const worker = get().staff.find((w) => w.id === staffId);
-        if (!worker) return null;
-
-        const presentDays = getStaffPresentDays(worker);
-        const grossEarned =
-          Number(worker.dailySalary || 0) * presentDays;
-        const advanceDeducted = getStaff7DayAdvanceTotal(worker);
-        const advancePayments = worker.advancesLast7Days || [];
-        const netPaid = grossEarned - advanceDeducted;
-
-        const settlement = {
-          id: `settle-${Date.now()}`,
-          staffId: worker.id,
-          staffName: worker.name,
-          role: worker.role,
-          date: getRelativeDate(0),
-          presentDays,
-          grossEarned,
-          advanceDeducted,
-          advancePayments,
-          netPaid,
-        };
-
-        set((state) => ({
-          salarySettlements: [settlement, ...(state.salarySettlements || [])],
-          staff: state.staff.map((w) =>
-            w.id === staffId
-              ? {
-                  ...w,
-                  weeklyAttendance: {
-                    sat: false,
-                    sun: false,
-                    mon: false,
-                    tue: false,
-                    wed: false,
-                    thu: false,
-                    fri: false,
-                  },
-                  advancesLast7Days: [],
-                }
-              : w
-          ),
-        }));
-
-        return settlement;
+      settleStaffWeeklySalary: async (staffId) => {
+        try {
+          const res = await apiRequest("/manpower/settle-week", {
+            method: "POST",
+            body: JSON.stringify({ staffId }),
+          });
+          set({
+            staff: normalizeIds(res.staff),
+            salarySettlements: normalizeIds(res.salarySettlements),
+          });
+          return res.settlements?.[0] || null;
+        } catch (err) {
+          set({ error: err.message });
+          return null;
+        }
       },
 
-      giveStaffAdvance: (staffId, { amount, date, note }) => {
+      giveStaffAdvance: async (staffId, { amount, date, note }) => {
         const amt = Number(amount || 0);
         if (amt <= 0) return;
-
-        const newAdv = {
-          id: `adv-${Date.now()}`,
-          date: date || getRelativeDate(0),
-          amount: amt,
-          note: note?.trim() || "Cash advance",
-        };
-
-        set((state) => ({
-          staff: state.staff.map((worker) =>
-            worker.id === staffId
-              ? {
-                  ...worker,
-                  advancesLast7Days: [newAdv, ...(worker.advancesLast7Days || [])],
-                }
-              : worker
-          ),
-        }));
+        try {
+          const res = await apiRequest("/manpower/advance", {
+            method: "POST",
+            body: JSON.stringify({ staffId, amount: amt, date, note }),
+          });
+          set((state) => ({
+            staff: state.staff.map((w) => (w.id === staffId ? res.staff : w)),
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
       // Raw Materials & Finished Products actions
-      stockInMaterial: ({ materialId, quantity, cost, date, note }) => {
+      stockInMaterial: async ({ materialId, quantity, cost, date, note }) => {
         const qty = Number(quantity || 0);
-        const totalCost = Number(cost || 0);
         if (qty <= 0) return;
-
-        const mat = get().rawMaterials.find((m) => m.id === materialId);
-        if (!mat) return;
-
-        const newLog = {
-          id: `ml-${Date.now()}`,
-          materialId: mat.id,
-          materialName: mat.name,
-          type: "IN",
-          quantity: qty,
-          unit: mat.unit,
-          cost: totalCost,
-          date: date || getRelativeDate(0),
-          note: note?.trim() || "Raw material purchase",
-        };
-
-        set((state) => ({
-          rawMaterials: state.rawMaterials.map((m) =>
-            m.id === materialId
-              ? {
-                  ...m,
-                  currentStock: Number((m.currentStock + qty).toFixed(2)),
-                  unitPrice:
-                    qty > 0 && totalCost > 0
-                      ? Math.round(totalCost / qty)
-                      : m.unitPrice,
-                }
-              : m
-          ),
-          materialLogs: [newLog, ...state.materialLogs],
-        }));
+        try {
+          const res = await apiRequest("/stock/stock-in", {
+            method: "POST",
+            body: JSON.stringify({ materialId, qty, cost, date, note }),
+          });
+          set((state) => ({
+            rawMaterials: state.rawMaterials.map((m) =>
+              m.id === materialId ? res.material : m
+            ),
+            materialLogs: [res.log, ...(state.materialLogs || [])],
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
-      stockOutMaterial: ({ materialId, quantity, date, note }) => {
+      stockOutMaterial: async ({ materialId, quantity, date, note }) => {
         const qty = Number(quantity || 0);
         if (qty <= 0) return { ok: false, error: "Quantity must be greater than 0." };
-
-        const mat = get().rawMaterials.find((m) => m.id === materialId);
-        if (!mat) return { ok: false, error: "Material not found." };
-        if (qty > mat.currentStock) {
-          return {
-            ok: false,
-            error: `Cannot deduct ${qty} ${mat.unit}. Only ${mat.currentStock} ${mat.unit} in stock.`,
-          };
+        try {
+          const res = await apiRequest("/stock/stock-out", {
+            method: "POST",
+            body: JSON.stringify({ materialId, qty, date, note }),
+          });
+          set((state) => ({
+            rawMaterials: state.rawMaterials.map((m) =>
+              m.id === materialId ? res.material : m
+            ),
+            materialLogs: [res.log, ...(state.materialLogs || [])],
+          }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: err.message };
         }
-
-        const newLog = {
-          id: `ml-${Date.now()}`,
-          materialId: mat.id,
-          materialName: mat.name,
-          type: "OUT",
-          quantity: qty,
-          unit: mat.unit,
-          cost: Math.round(qty * Number(mat.unitPrice || 0)),
-          date: date || getRelativeDate(0),
-          note: note?.trim() || "Kitchen production usage",
-        };
-
-        set((state) => ({
-          rawMaterials: state.rawMaterials.map((m) =>
-            m.id === materialId
-              ? {
-                  ...m,
-                  currentStock: Math.max(
-                    0,
-                    Number((m.currentStock - qty).toFixed(2))
-                  ),
-                }
-              : m
-          ),
-          materialLogs: [newLog, ...state.materialLogs],
-        }));
-
-        return { ok: true };
       },
 
       addRawMaterial: ({ name, unit, currentStock, minAlertLevel, unitPrice }) => {
@@ -826,7 +825,7 @@ export const useBakeryStore = create(
       },
 
       // Dough Batch & Recipe Management ("খামিরের কাজ")
-      addDoughRecipe: ({ name, category, ingredients }) => {
+      addDoughRecipe: async ({ name, category, ingredients }) => {
         const cleanIngredients = (ingredients || [])
           .filter((i) => i.materialId && Number(i.quantity) > 0)
           .map((i) => ({
@@ -834,19 +833,24 @@ export const useBakeryStore = create(
             quantity: Number(i.quantity),
           }));
         if (!name.trim() || cleanIngredients.length === 0) return;
-
-        const newRecipe = {
-          id: `dr-${Date.now()}`,
-          name: name.trim(),
-          category: category?.trim() || "Bread & Ruti",
-          ingredients: cleanIngredients,
-        };
-        set((state) => ({
-          doughRecipes: [...(state.doughRecipes || []), newRecipe],
-        }));
+        try {
+          const res = await apiRequest("/dough/recipes", {
+            method: "POST",
+            body: JSON.stringify({
+              name: name.trim(),
+              category: category?.trim() || "Bread & Ruti",
+              ingredients: cleanIngredients,
+            }),
+          });
+          set((state) => ({
+            doughRecipes: [...(state.doughRecipes || []), res.recipe],
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
-      updateDoughRecipe: (id, { name, category, ingredients }) => {
+      updateDoughRecipe: async (id, { name, category, ingredients }) => {
         const cleanIngredients = (ingredients || [])
           .filter((i) => i.materialId && Number(i.quantity) > 0)
           .map((i) => ({
@@ -854,159 +858,64 @@ export const useBakeryStore = create(
             quantity: Number(i.quantity),
           }));
         if (!name.trim() || cleanIngredients.length === 0) return;
-
-        set((state) => ({
-          doughRecipes: (state.doughRecipes || []).map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  name: name.trim(),
-                  category: category?.trim() || r.category,
-                  ingredients: cleanIngredients,
-                }
-              : r
-          ),
-        }));
+        try {
+          const res = await apiRequest(`/dough/recipes/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              name: name.trim(),
+              category: category?.trim(),
+              ingredients: cleanIngredients,
+            }),
+          });
+          set((state) => ({
+            doughRecipes: (state.doughRecipes || []).map((r) =>
+              r.id === id ? res.recipe : r
+            ),
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
-      deleteDoughRecipe: (id) => {
-        set((state) => ({
-          doughRecipes: (state.doughRecipes || []).filter((r) => r.id !== id),
-        }));
+      deleteDoughRecipe: async (id) => {
+        try {
+          await apiRequest(`/dough/recipes/${id}`, { method: "DELETE" });
+          set((state) => ({
+            doughRecipes: (state.doughRecipes || []).filter((r) => r.id !== id),
+          }));
+        } catch (err) {
+          set({ error: err.message });
+        }
       },
 
-      confirmDoughBatch: ({ date, entries }) => {
+      confirmDoughBatch: async ({ date, entries }) => {
         const activeEntries = (entries || []).filter(
           (e) => Number(e.batchCount) > 0
         );
         if (activeEntries.length === 0) {
           return { ok: false, error: "Select at least 1 dough batch." };
         }
-
-        const state = get();
-        const recipes = state.doughRecipes || [];
-        const rawMaterials = state.rawMaterials || [];
-
-        const usageMap = new Map();
-        const cleanEntries = [];
-        let totalBatchCount = 0;
-
-        for (const entry of activeEntries) {
-          const recipe = recipes.find((r) => r.id === entry.recipeId);
-          if (!recipe) continue;
-          const count = Number(entry.batchCount);
-          totalBatchCount += count;
-          cleanEntries.push({
-            recipeId: recipe.id,
-            recipeName: recipe.name,
-            batchCount: count,
+        try {
+          const res = await apiRequest("/dough/confirm", {
+            method: "POST",
+            body: JSON.stringify({ date, entries: activeEntries }),
           });
-          for (const ing of recipe.ingredients) {
-            const prev = usageMap.get(ing.materialId) || 0;
-            usageMap.set(
-              ing.materialId,
-              Number((prev + ing.quantity * count).toFixed(2))
-            );
-          }
+          set((prev) => ({
+            rawMaterials: normalizeIds(res.rawMaterials),
+            materialLogs: [...(res.materialLogs || []), ...(prev.materialLogs || [])],
+            dailyDoughLogs: [res.log, ...(prev.dailyDoughLogs || [])],
+          }));
+          return { ok: true, log: res.log };
+        } catch (err) {
+          return { ok: false, error: err.message };
         }
-
-        if (cleanEntries.length === 0) {
-          return { ok: false, error: "No valid dough recipes selected." };
-        }
-
-        const totalMaterialsUsed = [];
-        let grandTotalCost = 0;
-
-        for (const [materialId, totalQty] of usageMap.entries()) {
-          const mat = rawMaterials.find((m) => m.id === materialId);
-          if (!mat) {
-            return { ok: false, error: `Raw material ${materialId} not found.` };
-          }
-          if (totalQty > mat.currentStock) {
-            return {
-              ok: false,
-              error: `Insufficient ${mat.name}: need ${totalQty} ${mat.unit}, available ${mat.currentStock} ${mat.unit}.`,
-            };
-          }
-          const totalCost = Math.round(totalQty * Number(mat.unitPrice || 0));
-          grandTotalCost += totalCost;
-          totalMaterialsUsed.push({
-            materialId: mat.id,
-            name: mat.name,
-            unit: mat.unit,
-            totalQty,
-            totalCost,
-          });
-        }
-
-        const logDate = date || getRelativeDate(0);
-        const newDoughLog = {
-          id: `dl-${Date.now()}`,
-          date: logDate,
-          entries: cleanEntries,
-          totalMaterialsUsed,
-          totalBatchCount,
-          grandTotalCost,
-        };
-
-        const newOutLogs = totalMaterialsUsed.map((u, idx) => ({
-          id: `ml-dough-${Date.now()}-${idx}`,
-          materialId: u.materialId,
-          materialName: u.name,
-          type: "OUT",
-          quantity: u.totalQty,
-          unit: u.unit,
-          cost: u.totalCost,
-          date: logDate,
-          note: "Dough Production (খামিরের কাজ)",
-        }));
-
-        set((prev) => ({
-          rawMaterials: prev.rawMaterials.map((m) => {
-            const used = usageMap.get(m.id);
-            if (!used) return m;
-            return {
-              ...m,
-              currentStock: Math.max(
-                0,
-                Number((m.currentStock - used).toFixed(2))
-              ),
-            };
-          }),
-          materialLogs: [...newOutLogs, ...(prev.materialLogs || [])],
-          dailyDoughLogs: [newDoughLog, ...(prev.dailyDoughLogs || [])],
-        }));
-
-        return { ok: true, log: newDoughLog };
       },
     }),
     {
       name: "bd-bakery-management-storage",
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ language: state.language }),
       onRehydrateStorage: () => (state) => {
-        if (state?.staff) {
-          const workingDays = ["sat", "sun", "mon", "tue", "wed", "thu"];
-          state.setState({
-            staff: state.staff.map((worker) => {
-              if (worker.weeklyAttendance) {
-                return { ...worker, weeklyAttendance: { ...worker.weeklyAttendance, fri: false } };
-              }
-              const presentCount = Math.min(
-                6,
-                Math.max(0, Number(worker.presentDaysLast7 || 0))
-              );
-              const weeklyAttendance = workingDays.reduce(
-                (attendance, day, index) => ({
-                  ...attendance,
-                  [day]: index < presentCount,
-                }),
-                { fri: false }
-              );
-              const { presentDaysLast7, ...migratedWorker } = worker;
-              return { ...migratedWorker, weeklyAttendance };
-            }),
-          });
-        }
         state?.setHasHydrated(true);
       },
     }

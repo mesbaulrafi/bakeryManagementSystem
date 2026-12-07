@@ -95,6 +95,9 @@ export default function AppShell({ children }) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const resetDemoData = useBakeryStore((s) => s.resetDemoData);
+  const fetchAllData = useBakeryStore((s) => s.fetchAllData);
+  const isLoading = useBakeryStore((s) => s.isLoading);
+  const hasHydrated = useBakeryStore((s) => s._hasHydrated);
   const toast = useBakeryStore((s) => s.toast);
   const showToast = useBakeryStore((s) => s.showToast);
   const clearToast = useBakeryStore((s) => s.clearToast);
@@ -109,6 +112,10 @@ export default function AppShell({ children }) {
   const setLanguage = useBakeryStore((s) => s.setLanguage);
   const importBackupData = useBakeryStore((s) => s.importBackupData);
   const t = getTranslator(language);
+
+  useEffect(() => {
+    fetchAllData();
+  }, [fetchAllData]);
 
   const downloadFile = (content, filename, mimeType) => {
     const blob = new Blob([content], { type: mimeType });
