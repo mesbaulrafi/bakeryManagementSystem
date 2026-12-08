@@ -10,7 +10,6 @@ import doughRoutes from "./routes/doughRoutes.js";
 import manpowerRoutes from "./routes/manpowerRoutes.js";
 import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 import { connectDB } from "./config/db.js";
-import { ensureDefaultUsers } from "./controllers/authController.js";
 
 dotenv.config();
 
@@ -33,10 +32,9 @@ app.use("/api/manpower", manpowerRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Start server after connecting to MongoDB Atlas and seeding demo users
+// Start server after connecting to MongoDB Atlas
 connectDB()
-  .then(async () => {
-    await ensureDefaultUsers();
+  .then(() => {
     app.listen(PORT, () => {
       console.log(`Bakery Management Backend running on http://localhost:${PORT}`);
     });

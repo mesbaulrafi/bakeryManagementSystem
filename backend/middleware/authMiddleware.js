@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { readDb } from "../config/db.js";
+import User from "../models/User.js";
 
 /**
  * Verifies the Bearer JWT token and attaches req.user.
@@ -15,17 +15,16 @@ export const protect = async (req, res, next) => {
     const secret = process.env.JWT_SECRET || "bakery_super_secret_jwt_key_2026";
     const decoded = jwt.verify(token, secret);
 
-    const db = await readDb();
-    const user = (db.users || []).find((u) => u.id === decoded.id);
+    const user = await User.findById(decoded.id).select("-password").lean();
     if (!user) {
       return res.status(401).json({ ok: false, error: "User not found." });
     }
 
     req.user = {
-      id: user.id,
+      id: user._id,
       name: user.name,
       email: user.email,
-      phone: user.phone,
+      phone: user.phone || "",
       role: user.role,
     };
     next();

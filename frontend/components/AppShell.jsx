@@ -170,29 +170,51 @@ export default function AppShell({ children }) {
     return () => window.removeEventListener("bakery:unauthorized", handleUnauthorized);
   }, [logout, router]);
 
-  useEffect(() => {
-    if (!authReady) return;
-    if (pathname === "/login") return;
+  const isPublicAuthRoute = pathname === "/login" || pathname === "/register";
 
-    if (!token || !currentUser) {
+  useEffect(() => {
+    if (!hasHydrated || !authReady) return;
+    if (isPublicAuthRoute) return;
+
+    const lsToken =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("bakery_auth_token")
+        : null;
+    const lsUserRaw =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("bakery_current_user")
+        : null;
+    let lsUser = null;
+    if (lsUserRaw) {
+      try {
+        lsUser = JSON.parse(lsUserRaw);
+      } catch {
+        // ignore invalid JSON
+      }
+    }
+
+    const effectiveToken = token || lsToken;
+    const effectiveUser = currentUser || lsUser;
+
+    if (!effectiveToken || !effectiveUser) {
       router.replace("/login");
       return;
     }
 
-    if (currentUser.role === "HEAD_BAKER" && pathname === "/") {
+    if (effectiveUser.role === "HEAD_BAKER" && pathname === "/") {
       router.replace("/dough");
       return;
     }
 
     if (allowedRoutes.length > 0 && !allowedRoutes.includes(pathname)) {
-      router.replace(currentUser.role === "HEAD_BAKER" ? "/dough" : "/");
+      router.replace(effectiveUser.role === "HEAD_BAKER" ? "/dough" : "/");
     }
-  }, [authReady, pathname, token, currentUser, allowedRoutes, router]);
+  }, [hasHydrated, authReady, pathname, token, currentUser, allowedRoutes, router]);
 
   useEffect(() => {
-    if (!authReady || !token || !currentUser || pathname === "/login") return;
+    if (!authReady || !token || !currentUser || isPublicAuthRoute) return;
     fetchAllData();
-  }, [authReady, token, currentUser, pathname, fetchAllData]);
+  }, [authReady, token, currentUser, isPublicAuthRoute, fetchAllData]);
 
   const downloadFile = (content, filename, mimeType) => {
     const blob = new Blob([content], { type: mimeType });
@@ -336,11 +358,11 @@ export default function AppShell({ children }) {
     router.replace("/login");
   };
 
-  if (pathname === "/login") {
+  if (isPublicAuthRoute) {
     return <>{children}</>;
   }
 
-  if (!authReady || !token || !currentUser) {
+  if (!hasHydrated || !authReady || !token || !currentUser) {
     return (
       <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-600 border-t-transparent" />

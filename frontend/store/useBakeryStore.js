@@ -89,6 +89,21 @@ const defaultShopProfile = {
   phone: "01700-000000",
 };
 
+const initialToken =
+  typeof window !== "undefined"
+    ? window.localStorage.getItem("bakery_auth_token")
+    : null;
+
+const initialUser = (() => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem("bakery_current_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+})();
+
 export const useBakeryStore = create(
   persist(
     (set, get) => ({
@@ -96,8 +111,8 @@ export const useBakeryStore = create(
       salarySettlements: [],
       shopProfile: defaultShopProfile,
       language: "en",
-      token: null,
-      currentUser: null,
+      token: initialToken,
+      currentUser: initialUser,
       _hasHydrated: false,
       isLoading: false,
       error: null,
@@ -130,6 +145,34 @@ export const useBakeryStore = create(
           return { ok: true, user };
         } catch (err) {
           const message = err?.message || "Login failed.";
+          set({ isLoading: false, error: message });
+          return { ok: false, error: message };
+        }
+      },
+
+      register: async ({ name, email, phone, role, password }) => {
+        set({ isLoading: true, error: null });
+        try {
+          const res = await apiRequest("/auth/register", {
+            method: "POST",
+            body: JSON.stringify({ name, email, phone, role, password }),
+          });
+          const token = res?.token || res?.data?.token;
+          const user = res?.user || res?.data?.user;
+          if (!token || !user) {
+            throw new Error(
+              res?.message || res?.error || "Invalid registration response from server."
+            );
+          }
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("bakery_auth_token", token);
+            window.localStorage.setItem("bakery_current_user", JSON.stringify(user));
+          }
+          set({ token, currentUser: user, isLoading: false, error: null });
+          get().fetchAllData();
+          return { ok: true, user };
+        } catch (err) {
+          const message = err?.message || "Registration failed.";
           set({ isLoading: false, error: message });
           return { ok: false, error: message };
         }
@@ -1011,21 +1054,31 @@ export const useBakeryStore = create(
         currentUser: state.currentUser,
       }),
       onRehydrateStorage: () => (state) => {
-        if (typeof window !== "undefined" && state) {
+        if (typeof window !== "undefined") {
           const savedToken = window.localStorage.getItem("bakery_auth_token");
           const savedUserRaw = window.localStorage.getItem("bakery_current_user");
-          if (savedToken && !state.token) {
-            state.token = savedToken;
-          }
-          if (savedUserRaw && !state.currentUser) {
+          let savedUser = null;
+          if (savedUserRaw) {
             try {
-              state.currentUser = JSON.parse(savedUserRaw);
+              savedUser = JSON.parse(savedUserRaw);
             } catch {
               window.localStorage.removeItem("bakery_current_user");
             }
           }
+          if (state) {
+            if (savedToken && !state.token) state.token = savedToken;
+            if (savedUser && !state.currentUser) state.currentUser = savedUser;
+            state.setHasHydrated(true);
+          } else {
+            useBakeryStore.setState({
+              token: savedToken || null,
+              currentUser: savedUser || null,
+              _hasHydrated: true,
+            });
+          }
+        } else {
+          state?.setHasHydrated(true);
         }
-        state?.setHasHydrated(true);
       },
     }
   )
